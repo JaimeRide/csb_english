@@ -39,8 +39,11 @@ NUMEROS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine
 # Grammar de la Unit 2: cuántos tiene una persona de cada parte del cuerpo (igual que en app.js)
 PARTES_CUERPO = {"eye": 2, "ear": 2, "arm": 2, "hand": 2, "leg": 2, "foot": 2,
                  "head": 1, "mouth": 1, "nose": 1, "tongue": 1, "neck": 1, "chin": 1, "cheek": 2}
-# Sujetos de la Unit 2: (sujeto, verbo, cuántas personas son) (igual que SUJETOS en app.js)
-SUJETOS = [("He", "has got", 1), ("She", "has got", 1), ("They", "have got", 2)]
+# Sujetos de la Unit 2: (sujeto, verbo, cuántas personas son, partes del cuerpo que tiene o None
+# si todas) (igual que SUJETOS en app.js)
+PARTES_ROBOT = {"eye", "ear", "mouth", "head", "arm", "hand", "leg", "foot"}
+SUJETOS = [("He", "has got", 1, None), ("She", "has got", 1, None), ("It", "has got", 1, PARTES_ROBOT),
+           ("They", "have got", 2, None)]
 EXTENSIONES = {".png", ".jpg", ".jpeg", ".webp"}
 
 # El robot se dibuja con la misma función que la versión de escritorio
@@ -88,7 +91,9 @@ def textos_a_decir(tarjetas):
         veces = PARTES_CUERPO.get(t["nombre"]) if t["tipo"] == "body" else None
         if veces:
             nombre = t["nombre"]
-            for sujeto, verbo, personas in SUJETOS:
+            for sujeto, verbo, personas, partes in SUJETOS:
+                if partes and nombre not in partes:
+                    continue
                 n = veces * personas
                 objeto = (("an " if nombre[0] in "aeiou" else "a ") + nombre if n == 1
                           else f"{NUMEROS[n - 1]} {plural(nombre)}")
@@ -181,7 +186,7 @@ def main():
             else:
                 tarjetas.append({"tipo": tipo, "nombre": nombre, "archivo": archivo})
 
-    for icono in ("hand_up.png", "brush.png", "boy.png", "girl.png"):
+    for icono in ("hand_up.png", "brush.png", "boy.png", "girl.png", "robot.png"):
         shutil.copy2(TARJETAS / "icons" / icono, IMG / "icons" / icono)
 
     # Iconos de la app: el robot delante de la bandera del Reino Unido
