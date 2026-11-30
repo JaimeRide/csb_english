@@ -42,7 +42,8 @@ PARTES_CUERPO = {"eye": 2, "ear": 2, "arm": 2, "hand": 2, "leg": 2, "foot": 2,
 # Sujetos de la Unit 2: (sujeto, verbo, cuántas personas son, partes del cuerpo que tiene o None
 # si todas) (igual que SUJETOS en app.js)
 PARTES_ROBOT = {"eye", "ear", "mouth", "head", "arm", "hand", "leg", "foot"}
-SUJETOS = [("He", "has got", 1, None), ("She", "has got", 1, None), ("It", "has got", 1, PARTES_ROBOT),
+# I y You: en How many? no sale I, y a "you" se contesta con "I"
+SUJETOS = [("I", "have got", 1, None), ("You", "have got", 1, None), ("He", "has got", 1, None), ("She", "has got", 1, None), ("It", "has got", 1, PARTES_ROBOT),
            ("They", "have got", 2, None)]
 EXTENSIONES = {".png", ".jpg", ".jpeg", ".webp"}
 
@@ -98,7 +99,10 @@ def textos_a_decir(tarjetas):
                 objeto = (("an " if nombre[0] in "aeiou" else "a ") + nombre if n == 1
                           else f"{NUMEROS[n - 1]} {plural(nombre)}")
                 textos.add(f"{sujeto} {verbo} {objeto}")
-                respuesta = f"{sujeto} {verbo} {NUMEROS[n - 1]} {nombre if n == 1 else plural(nombre)}"
+                if sujeto == "I":
+                    continue
+                quien = "I" if sujeto == "You" else sujeto
+                respuesta = f"{quien} {verbo} {NUMEROS[n - 1]} {nombre if n == 1 else plural(nombre)}"
                 pregunta = f"How many {plural(nombre)} {verbo.split()[0]} {sujeto.lower()} got?"
                 textos.add(respuesta)
                 textos.add(f"{pregunta} {respuesta}")
@@ -186,7 +190,7 @@ def main():
             else:
                 tarjetas.append({"tipo": tipo, "nombre": nombre, "archivo": archivo})
 
-    for icono in ("hand_up.png", "brush.png", "boy.png", "girl.png", "robot.png"):
+    for icono in ("hand_up.png", "brush.png", "boy.png", "girl.png", "robot.png", "me.png", "you.png"):
         shutil.copy2(TARJETAS / "icons" / icono, IMG / "icons" / icono)
 
     # Iconos de la app: el robot delante de la bandera del Reino Unido

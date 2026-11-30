@@ -40,24 +40,30 @@ const APARTADOS_DEMOSTRATIVOS = [
 const PARTES_CUERPO = {eye: 2, ear: 2, arm: 2, hand: 2, leg: 2, foot: 2,
                        head: 1, mouth: 1, nose: 1, tongue: 1, neck: 1, chin: 1, cheek: 2};
 // Sujetos: dibujos, verbo y cuántas personas son (They: el niño y la niña, el doble de todo).
-// partes: solo esas partes del cuerpo (el robot no tiene nariz, lengua, barbilla ni cuello)
+// partes: solo esas partes del cuerpo (el robot no tiene nariz, lengua, barbilla ni cuello).
+// I y You: la niña se señala a sí misma o te señala a ti. En How many? solo sale You, y se
+// contesta con I ("How many eyes have you got?" "I have got two eyes")
 const SUJETOS = {
+  I: {dibujos: ["img/icons/me.png"], verbo: "have got", personas: 1, sinPregunta: true},
+  You: {dibujos: ["img/icons/you.png"], verbo: "have got", personas: 1, responde: "I"},
   He: {dibujos: ["img/icons/boy.png"], verbo: "has got", personas: 1},
   She: {dibujos: ["img/icons/girl.png"], verbo: "has got", personas: 1},
   It: {dibujos: ["img/icons/robot.png"], verbo: "has got", personas: 1,
        partes: ["eye", "ear", "mouth", "head", "arm", "hand", "leg", "foot"]},
   They: {dibujos: ["img/icons/boy.png", "img/icons/girl.png"], verbo: "have got", personas: 2},
 };
+const TODOS_SUJETOS = ["I", "You", "He", "She", "It", "They"];
 /** ¿Sale esta parte del cuerpo con este sujeto? */
 const tieneParte = (sujeto, nombre) => Boolean(PARTES_CUERPO[nombre]) &&
   (!SUJETOS[sujeto].partes || SUJETOS[sujeto].partes.includes(nombre));
 // Apartados de la Unit 2 en Grammar: qué sujetos salen y qué pasos se eligen en la prueba
 // (0 sujeto, 1 has got / have got, 2 parte del cuerpo; en How many?, 2 número y 3 parte del cuerpo)
 const APARTADOS_CUERPO = [
+  {clave: "iYou", nombre: "I / You", sujetos: ["I", "You"], pasos: [0]},
   {clave: "heShe", nombre: "He / She / It", sujetos: ["He", "She", "It"], pasos: [0]},
-  {clave: "hasHave", nombre: "Has got / have got", sujetos: ["He", "She", "It", "They"], pasos: [1]},
-  {clave: "howMany", nombre: "How many?", sujetos: ["He", "She", "It", "They"], pasos: [2, 3], pregunta: true},
-  {clave: "haveGot", nombre: "Have got", sujetos: ["He", "She", "It", "They"], pasos: [0, 1, 2]},
+  {clave: "hasHave", nombre: "Has got / have got", sujetos: TODOS_SUJETOS, pasos: [1]},
+  {clave: "howMany", nombre: "How many?", sujetos: TODOS_SUJETOS, pasos: [2, 3], pregunta: true},
+  {clave: "haveGot", nombre: "Have got", sujetos: TODOS_SUJETOS, pasos: [0, 1, 2]},
 ];
 
 const TARJETAS = window.DATOS.tarjetas;
@@ -129,7 +135,8 @@ function cargar(src) {
 const listas = new Map();  // src -> Image ya cargada (tras precargar todo)
 async function precargar() {
   const srcs = TARJETAS.flatMap(t => t.variantes || [t.archivo]).concat(
-    ["img/icons/hand_up.png", "img/icons/brush.png", "img/icons/boy.png", "img/icons/girl.png", "img/icons/robot.png"]);
+    ["img/icons/hand_up.png", "img/icons/brush.png", "img/icons/boy.png", "img/icons/girl.png", "img/icons/robot.png",
+     "img/icons/me.png", "img/icons/you.png"]);
   await Promise.all(srcs.map(async s => listas.set(s, await cargar(s))));
 }
 
@@ -893,10 +900,13 @@ function nuevoNumero(tarjetas) {
  * {sujeto, verbo, tarjeta, n, objeto ("two eyes"), respuesta, pregunta (solo en How many?)} */
 function frasesCuerpo(tarjetas, apartado) {
   return tarjetas.filter(t => PARTES_CUERPO[t.nombre]).flatMap(t => apartado.sujetos
-    .filter(sujeto => tieneParte(sujeto, t.nombre)).map(sujeto => {
-    const {verbo, personas} = SUJETOS[sujeto];
+    .filter(sujeto => tieneParte(sujeto, t.nombre) && !(apartado.pregunta && SUJETOS[sujeto].sinPregunta))
+    .map(sujeto => {
+    const {verbo, personas, responde} = SUJETOS[sujeto];
     const n = PARTES_CUERPO[t.nombre] * personas;
-    const frase = {sujeto, verbo, tarjeta: t, n};
+    // sujeto: el del dibujo; quien: el de la frase (en How many?, a "you" se contesta con "I")
+    const quien = apartado.pregunta && responde || sujeto;
+    const frase = {sujeto, quien, verbo, tarjeta: t, n};
     if (apartado.pregunta) {
       // "How many eyes has he got?" "He has got two eyes" ("one nose", no "a nose")
       frase.pregunta = `How many ${plural(t.nombre)} ${verbo.split(" ")[0]} ${sujeto.toLowerCase()} got?`;
@@ -904,7 +914,7 @@ function frasesCuerpo(tarjetas, apartado) {
     } else {
       frase.objeto = cuantas(t.nombre, n);
     }
-    frase.respuesta = `${sujeto} ${verbo} ${frase.objeto}`;
+    frase.respuesta = `${quien} ${verbo} ${frase.objeto}`;
     return frase;
   }));
 }
@@ -916,14 +926,14 @@ const textoCuerpo = f => f.pregunta ? `${f.pregunta} ${f.respuesta}` : f.respues
 function nuevoCuerpo(tarjetas, estado, apartado) {
   if (!estado.frases || !estado.frases.length) estado.frases = barajar(frasesCuerpo(tarjetas, apartado));
   const actual = estado.frases.pop();
-  const {sujeto, verbo, tarjeta, n} = actual;
+  const {sujeto, quien, verbo, tarjeta, n} = actual;
   const lienzo = componerPersona(sujeto, tarjeta, n);
   const verbos = ["has got", "have got"];
   if (apartado.pregunta) {
     // Número (de one a four, ordenados) y la parte del cuerpo en singular o en plural
     return {
-      opciones: [[sujeto], verbos, NUMEROS.slice(0, 4), [tarjeta.nombre, plural(tarjeta.nombre)]],
-      correctas: [sujeto, verbo, NUMEROS[n - 1], n === 1 ? tarjeta.nombre : plural(tarjeta.nombre)],
+      opciones: [[quien], verbos, NUMEROS.slice(0, 4), [tarjeta.nombre, plural(tarjeta.nombre)]],
+      correctas: [quien, verbo, NUMEROS[n - 1], n === 1 ? tarjeta.nombre : plural(tarjeta.nombre)],
       pregunta: actual.pregunta, lienzo};
   }
   // La otra opción: la misma parte con otro número (an eye / two eyes) o una parte distinta
