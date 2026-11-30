@@ -126,7 +126,7 @@ button {
   margin: 18px 16px 6px;
   font-size: 20px;
 }
-/* Lección: el nivel más alto del menú; dentro, Grammar y Vocabulary un poco metidos */
+/* Apartado (Grammar, Vocabulary): el nivel más alto del menú; dentro, las unidades un poco metidas */
 .menu button.leccion {
   display: flex;
   align-items: center;
@@ -154,6 +154,8 @@ button {
   font-size: 18px;
 }
 .menu-pie button { padding-left: 32px; }
+/* Vocabulary > All (todas las unidades): a la altura de las unidades */
+.menu button.general { padding-left: 24px; font-weight: 700; }
 .menu button:hover { background: var(--menu-hover); }
 .menu button.activo { background: var(--amarillo); }
 

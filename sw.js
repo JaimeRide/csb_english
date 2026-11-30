@@ -1,5 +1,5 @@
 // Generado por actualizar_web.py: no editar a mano
-const CACHE = "ingles-6c1dbbdf64";
+const CACHE = "ingles-b7d675aaa8";
 const ARCHIVOS = [
  "./",
  "index.html",

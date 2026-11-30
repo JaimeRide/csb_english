@@ -1152,40 +1152,43 @@ document.getElementById("abrir-menu").addEventListener("click", () => abrirMenu(
 fondoMenu.addEventListener("click", () => abrirMenu(false));
 
 function construirMenu() {
-  // Vocabulary de una lección: "All" (todos sus tipos) y cada tipo que tenga tarjetas
-  const vocabulario = tiposLeccion => {
-    const tipos = tiposLeccion.filter(t => TARJETAS.some(c => c.tipo === t));
-    return [["vocab", tipos, "All"], ...tipos.map(t => ["vocab", [t], nombreTipo(t)])];
-  };
-  // Lecciones > apartados > secciones [vista, tipos de tarjeta, nombre].
-  // Cada sección tiene dos modos (iconos de la barra): estudiar y prueba
-  const lecciones = [
-    ["Unit 1", [
-      ["Grammar", [...APARTADOS_DEMOSTRATIVOS.map(a => [a.clave, ["classroom"], a.nombre]),
-                   ["numeros", ["classroom"], "Numbers & plurals"]]],
-      ["Vocabulary", vocabulario(["classroom", "color", "number"])],
-    ]],
-    ["Unit 2", [
-      ["Grammar", [["personas", ["body"], "He / She"]]],
-      ["Vocabulary", vocabulario(["body"])],
-    ]],
+  // Unidades: qué secciones de Grammar tienen y qué tipos de tarjetas van en su Vocabulary
+  const unidades = [
+    {nombre: "Unit 1", tipos: ["classroom", "color", "number"],
+     grammar: [...APARTADOS_DEMOSTRATIVOS.map(a => [a.clave, ["classroom"], a.nombre]),
+               ["numeros", ["classroom"], "Numbers & plurals"]]},
+    {nombre: "Unit 2", tipos: ["body"],
+     grammar: [["personas", ["body"], "He / She"]]},
   ];
-  for (const [leccion, apartados] of lecciones) {
-    // La lección se pliega y despliega tocando su nombre (se recuerda en el móvil)
+  const conTarjetas = tipos => tipos.filter(t => TARJETAS.some(c => c.tipo === t));
+  // Apartados (Grammar, Vocabulary) > unidades > secciones [vista, tipos de tarjeta, nombre, título].
+  // Cada sección tiene dos modos (iconos de la barra): estudiar y prueba
+  const apartados = [
+    ["Grammar", [], unidades.map(u => [u.nombre,
+      u.grammar.map(([vista, tipos, nombre]) => [vista, tipos, nombre, `Grammar · ${nombre}`])])],
+    // Vocabulary: arriba, "All" con todas las unidades; en cada unidad, su "All" y cada tipo
+    ["Vocabulary",
+     [["vocab", conTarjetas(unidades.flatMap(u => u.tipos)), "All units", "Vocabulary · All"]],
+     unidades.map(u => [u.nombre, [["vocab", conTarjetas(u.tipos), "All", `Vocabulary · ${u.nombre}`],
+       ...conTarjetas(u.tipos).map(t => ["vocab", [t], nombreTipo(t), `Vocabulary · ${nombreTipo(t)}`])]])],
+  ];
+  const boton = ([vista, tipos, nombre, titulo], clase = "") => {
+    const b = crear("button", {class: clase, onclick: () => abrirSeccion(vista, tipos, titulo, b)}, nombre);
+    return b;
+  };
+  for (const [apartado, generales, porUnidad] of apartados) {
+    // El apartado se pliega y despliega tocando su nombre (se recuerda en el móvil)
     const contenido = crear("div", {class: "contenido-leccion"});
     const cabecera = crear("button", {class: "leccion", "aria-expanded": "true",
-                                      onclick: () => plegarLeccion(leccion, cabecera, contenido)}, leccion);
+                                      onclick: () => plegarLeccion(apartado, cabecera, contenido)}, apartado);
     menu.append(cabecera, contenido);
-    for (const [titulo, opciones] of apartados) {
-      contenido.append(crear("h3", {}, titulo));
-      for (const [vista, tipos, nombre] of opciones) {
-        const b = crear("button", {onclick: () => abrirSeccion(vista, tipos, `${titulo} · ${nombre}`, b)}, nombre);
-        contenido.append(b);
-      }
+    contenido.append(...generales.map(s => boton(s, "general")));
+    for (const [unidad, secciones] of porUnidad) {
+      contenido.append(crear("h3", {}, unidad), ...secciones.map(s => boton(s)));
     }
     let plegada = false;
-    try { plegada = localStorage.getItem("plegada:" + leccion) === "1"; } catch { /* sin almacenamiento */ }
-    if (plegada) plegarLeccion(leccion, cabecera, contenido);
+    try { plegada = localStorage.getItem("plegada:" + apartado) === "1"; } catch { /* sin almacenamiento */ }
+    if (plegada) plegarLeccion(apartado, cabecera, contenido);
   }
   // Abajo del todo: elegir otro asistente (otra voz)
   menu.append(crear("div", {class: "menu-pie"}, crear("h2", {}, "Assistant"),
