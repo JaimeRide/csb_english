@@ -45,6 +45,9 @@ PARTES_ROBOT = {"eye", "ear", "mouth", "head", "arm", "hand", "leg", "foot"}
 # I y You: en How many? no sale I, y a "you" se contesta con "I"
 SUJETOS = [("I", "have got", 1, None), ("You", "have got", 1, None), ("He", "has got", 1, None), ("She", "has got", 1, None), ("It", "has got", 1, PARTES_ROBOT),
            ("They", "have got", 2, None)]
+# Has got / hasn't got: objetos de clase que salen (igual que en app.js)
+OBJETOS_TENER = ["backpack", "chair", "computer", "desk", "glue stick", "marker", "notebook",
+                 "pencil", "pencil case", "sharpener"]
 EXTENSIONES = {".png", ".jpg", ".jpeg", ".webp"}
 
 # El robot se dibuja con la misma función que la versión de escritorio
@@ -106,10 +109,22 @@ def textos_a_decir(tarjetas):
                 pregunta = f"How many {plural(nombre)} {verbo.split()[0]} {sujeto.lower()} got?"
                 textos.add(respuesta)
                 textos.add(f"{pregunta} {respuesta}")
-        # To be con Feelings: "I am happy", "They are tired" (igual que SER en app.js)
+        # To be con Feelings: "I am happy", "They are tired" y la negativa "She isn't happy"
+        # (igual que SER y NO_SER en app.js)
         if t["tipo"] == "feeling":
-            for sujeto, verbo in (("I", "am"), ("You", "are"), ("He", "is"), ("She", "is"), ("They", "are")):
+            for sujeto, verbo, negativo in (("I", "am", "am not"), ("You", "are", "aren't"), ("He", "is", "isn't"),
+                                            ("She", "is", "isn't"), ("They", "are", "aren't")):
                 textos.add(f"{sujeto} {verbo} {t['nombre']}")
+                textos.add(f"{sujeto} {negativo} {t['nombre']}")
+        # Has got / hasn't got: objetos de clase con cada sujeto (igual que frasesTener en app.js)
+        if t["tipo"] == "classroom" and t["nombre"] in OBJETOS_TENER:
+            objeto = ("an " if t["nombre"][0] in "aeiou" else "a ") + t["nombre"]
+            for sujeto, verbo, _, _ in SUJETOS:
+                negativo = "hasn't got" if verbo == "has got" else "haven't got"
+                textos.add(f"{sujeto} {verbo} {objeto}")
+                textos.add(f"{sujeto} {negativo} {objeto}")
+        if t["tipo"] == "body" and t["nombre"] in PARTES_CUERPO and t["nombre"] not in PARTES_ROBOT:
+            textos.add(f"It hasn't got a {t['nombre']}")
         if t["tipo"] != "classroom":
             continue
         for demo, verbo, es_plural, _ in DEMOSTRATIVOS:

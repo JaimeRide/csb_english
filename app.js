@@ -57,6 +57,13 @@ const TODOS_SUJETOS = ["I", "You", "He", "She", "It", "They"];
 // (la del niño o la de la niña de cada tarjeta de Feelings; They, las dos). Sin It: el robot no tiene caras
 const SER = {I: "am", You: "are", He: "is", She: "is", They: "are"};
 const CARAS = {I: ["girl"], You: ["girl"], He: ["boy"], She: ["girl"], They: ["boy", "girl"]};
+// Negativas (Unit 2). Has got / hasn't got con los objetos de clase (con ✓ o ✗) y, con el robot,
+// las partes del cuerpo que no tiene. Is / isn't con las caras de Feelings
+const NO_TENER = {I: "haven't got", You: "haven't got", He: "hasn't got", She: "hasn't got",
+                  It: "hasn't got", They: "haven't got"};
+const OBJETOS_TENER = ["backpack", "chair", "computer", "desk", "glue stick", "marker", "notebook",
+                       "pencil", "pencil case", "sharpener"];  // igual que en actualizar_web.py
+const NO_SER = {I: "am not", You: "aren't", He: "isn't", She: "isn't", They: "aren't"};
 // Apartados de To be en Grammar (Unit 2): pasos 0 sujeto, 1 am / is / are, 2 sentimiento
 const APARTADOS_SER = [
   {clave: "amIsAre", nombre: "Am / is / are", pasos: [1]},
@@ -294,13 +301,37 @@ function componerPersona(sujeto, tarjeta, n) {
   return componerSujeto(sujeto, Array(n).fill(tarjeta.archivo));
 }
 
+/** ✓ verde o ✗ roja en un círculo, centrado en (x, y): la esquina de la tarjetita. */
+function pintarMarca(ctx, x, y, r, si) {
+  ctx.save();
+  ctx.fillStyle = si ? "#3a9d4a" : "#d9443a";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.3)";
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = r * 0.28;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.beginPath();
+  if (si) {
+    ctx.moveTo(x - r * 0.45, y + r * 0.02); ctx.lineTo(x - r * 0.1, y + r * 0.38); ctx.lineTo(x + r * 0.48, y - r * 0.35);
+  } else {
+    ctx.moveTo(x - r * 0.4, y - r * 0.4); ctx.lineTo(x + r * 0.4, y + r * 0.4);
+    ctx.moveTo(x + r * 0.4, y - r * 0.4); ctx.lineTo(x - r * 0.4, y + r * 0.4);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Dibujo de una tarjeta de Feelings con la cara del niño o de la niña. */
 const cara = (tarjeta, quien) => (tarjeta.variantes || []).find(a => a.includes(`.${quien}.`)) || tarjeta.archivo;
 
 /** El sujeto a la izquierda y, a la derecha, esos dibujos en tarjetitas (1 o 2 en columna;
  * 3 o 4 en dos columnas). Mismo tamaño que los demostrativos. grande: ocupan todo el hueco
  * (las caras de Feelings); si no, siempre el tamaño de una rejilla de 2 x 2. */
-function componerSujeto(sujeto, archivos, grande = false) {
+function componerSujeto(sujeto, archivos, {grande = false, marca = null} = {}) {
   const W = 800, H = 520;
   const lienzo = crear("canvas");
   lienzo.width = W;
@@ -337,7 +368,9 @@ function componerSujeto(sujeto, archivos, grande = false) {
   const y0 = (H - (filas * oh + (filas - 1) * huecoY)) / 2;
   for (let i = 0; i < n; i++) {
     const c = Math.floor(i / filas), f = i % filas;
-    tarjetita(ctx, listas.get(archivos[i]), x0 + c * (ow + huecoX), y0 + f * (oh + huecoY), ow, oh);
+    const x = x0 + c * (ow + huecoX), y = y0 + f * (oh + huecoY);
+    tarjetita(ctx, listas.get(archivos[i]), x, y, ow, oh);
+    if (marca) pintarMarca(ctx, x + ow + oh * 0.02, y - oh * 0.02, Math.min(ow, oh) * 0.17, marca === "si");
   }
   return lienzo;
 }
@@ -978,7 +1011,7 @@ function frasesSer(tarjetas) {
   return tarjetas.flatMap(t => Object.keys(SER).map(sujeto =>
     ({sujeto, verbo: SER[sujeto], tarjeta: t, respuesta: `${sujeto} ${SER[sujeto]} ${t.nombre}`})));
 }
-const dibujoSer = f => componerSujeto(f.sujeto, CARAS[f.sujeto].map(q => cara(f.tarjeta, q)), true);
+const dibujoSer = f => componerSujeto(f.sujeto, CARAS[f.sujeto].map(q => cara(f.tarjeta, q)), {grande: true});
 
 /** Ejercicio nuevo de To be: {opciones, correctas, lienzo}. estado guarda las frases pendientes. */
 function nuevoSer(tarjetas, estado) {
@@ -990,6 +1023,66 @@ function nuevoSer(tarjetas, estado) {
     correctas: [actual.sujeto, actual.verbo, actual.tarjeta.nombre],
     lienzo: dibujoSer(actual)};
 }
+
+/* ---------- Grammar > Negativas (Unit 2) ---------- */
+
+/** Has got / hasn't got: de cada objeto de clase, con cada sujeto, lo tiene (✓) o no (✗);
+ * y el robot, sin las partes del cuerpo que no tiene ("It hasn't got a nose"). */
+function frasesTener(tarjetas) {
+  const frase = (sujeto, t, tiene) => {
+    const verbo = tiene ? SUJETOS[sujeto].verbo : NO_TENER[sujeto];
+    return {sujeto, tarjeta: t, tiene, verbo, objeto: cuantas(t.nombre, 1),
+            respuesta: `${sujeto} ${verbo} ${cuantas(t.nombre, 1)}`};
+  };
+  return tarjetas.flatMap(t => {
+    if (t.tipo === "body") return PARTES_CUERPO[t.nombre] && !tieneParte("It", t.nombre) ? [frase("It", t, false)] : [];
+    if (!OBJETOS_TENER.includes(t.nombre)) return [];
+    return TODOS_SUJETOS.flatMap(sujeto => [frase(sujeto, t, true), frase(sujeto, t, false)]);
+  });
+}
+const dibujoTener = f => componerSujeto(f.sujeto, [f.tarjeta.archivo],
+  {grande: true, marca: f.tiene ? "si" : "no"});
+
+/** Ejercicio nuevo de Has got / hasn't got. estado guarda las frases pendientes. */
+function nuevoTener(tarjetas, estado) {
+  if (!estado.frases || !estado.frases.length) estado.frases = barajar(frasesTener(tarjetas));
+  const f = estado.frases.pop();
+  return {
+    opciones: [[f.sujeto], [SUJETOS[f.sujeto].verbo, NO_TENER[f.sujeto]], [f.objeto]],
+    correctas: [f.sujeto, f.verbo, f.objeto],
+    lienzo: dibujoTener(f)};
+}
+
+/** Para estudiar: de cada objeto, un sujeto al azar con ✓ y otro con ✗, seguidos;
+ * las partes que no tiene el robot, sueltas. */
+const tenerParaEstudiar = tarjetas => barajar([...tarjetas]).flatMap(t => {
+  const frases = frasesTener([t]);
+  if (frases.length <= 1) return frases;
+  return [azar(frases.filter(f => f.tiene)), azar(frases.filter(f => !f.tiene))];
+});
+
+/** Is / isn't: la cara de un sentimiento y una frase con ese sentimiento (is) o con otro (isn't).
+ * Mitad y mitad. */
+function fraseSerNo(tarjeta, sujeto, es, tarjetas) {
+  const adjetivo = es ? tarjeta.nombre : azar(tarjetas.filter(t => t !== tarjeta)).nombre;
+  const verbo = es ? SER[sujeto] : NO_SER[sujeto];
+  return {sujeto, tarjeta, verbo, adjetivo, respuesta: `${sujeto} ${verbo} ${adjetivo}`};
+}
+
+function nuevoSerNo(tarjetas) {
+  const sujeto = azar(Object.keys(SER));
+  const f = fraseSerNo(azar(tarjetas), sujeto, Math.random() < 0.5, tarjetas);
+  return {
+    opciones: [[sujeto], [SER[sujeto], NO_SER[sujeto]], [f.adjetivo]],
+    correctas: [f.sujeto, f.verbo, f.adjetivo],
+    lienzo: dibujoSer(f)};
+}
+
+/** Para estudiar: de cada cara, con un sujeto al azar, "She is sad" y "She isn't happy" seguidos. */
+const serNoParaEstudiar = tarjetas => barajar([...tarjetas]).flatMap(t => {
+  const sujeto = azar(Object.keys(SER));
+  return [fraseSerNo(t, sujeto, true, tarjetas), fraseSerNo(t, sujeto, false, tarjetas)];
+});
 
 /** Prueba de Grammar: construir la frase por pasos y comprobarla con el robot.
  * config: {nuevo(tarjetas, estado) -> {opciones, correctas, lienzo}} y, o bien pasos (fijos),
@@ -1255,6 +1348,12 @@ for (const apartado of APARTADOS_SER) {
     proporcion: 1.25, clase: "tarjeta-frase"});
   vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({pasos: apartado.pasos, nuevo: nuevoSer});
 }
+vistas.tenerEstudio = new VistaVocabulario({preparar: tenerParaEstudiar, dibujo: dibujoTener,
+  texto: f => f.respuesta, proporcion: 1.25, clase: "tarjeta-frase"});
+vistas.tenerPrueba = new VistaFrasePrueba({pasos: [1], nuevo: nuevoTener});
+vistas.serNoEstudio = new VistaVocabulario({preparar: serNoParaEstudiar, dibujo: dibujoSer,
+  texto: f => f.respuesta, proporcion: 1.25, clase: "tarjeta-frase"});
+vistas.serNoPrueba = new VistaFrasePrueba({pasos: [1], nuevo: nuevoSerNo});
 let vistaActual = null;
 
 const menu = document.getElementById("menu");
@@ -1274,7 +1373,9 @@ function construirMenu() {
                ["numeros", ["classroom"], "Numbers & plurals"]]},
     {nombre: "Unit 2", tipos: ["body", "feeling"],
      grammar: [...APARTADOS_CUERPO.map(a => [a.clave, ["body"], a.nombre]),
-               ...APARTADOS_SER.map(a => [a.clave, ["feeling"], a.nombre])]},
+               ...APARTADOS_SER.map(a => [a.clave, ["feeling"], a.nombre]),
+               ["tener", ["classroom", "body"], "Has got / hasn't got"],
+               ["serNo", ["feeling"], "Is / isn't"]]},
   ];
   const conTarjetas = tipos => tipos.filter(t => TARJETAS.some(c => c.tipo === t));
   // Apartados (Grammar, Vocabulary) > unidades > secciones [vista, tipos de tarjeta, nombre, título].
@@ -1337,7 +1438,7 @@ const SVG_BANDERA = (() => {
 // Modos de cada sección: [vista, icono, nombre]; el primero es con el que se abre
 const MODOS = {
   vocab: [["vocab", SVG_LIBRO, "Estudiar"], ["listen", SVG_BANDERA, "Prueba de listening"]],
-  ...Object.fromEntries([...APARTADOS_DEMOSTRATIVOS, ...APARTADOS_CUERPO, ...APARTADOS_SER].map(({clave}) =>
+  ...Object.fromEntries([...APARTADOS_DEMOSTRATIVOS, ...APARTADOS_CUERPO, ...APARTADOS_SER, {clave: "tener"}, {clave: "serNo"}].map(({clave}) =>
     [clave, [[clave + "Estudio", SVG_LIBRO, "Estudiar"], [clave + "Prueba", SVG_BANDERA, "Prueba"]]])),
   numeros: [["numerosEstudio", SVG_LIBRO, "Estudiar"], ["numerosPrueba", SVG_BANDERA, "Prueba"]],
 };
