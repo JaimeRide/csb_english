@@ -34,9 +34,11 @@ AJUSTES_VOZ = {"velocidad": 1.1, "mezcla": 0.35, "anillo_hz": 55.0, "eco_ms": 9.
 SALUDO = "Hello!"  # lo dice el robot elegido en el selector
 # Grammar > Numbers & plurals: "One desk", "Five desks"... (igual que en app.js)
 NUMEROS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
-# Grammar > He / She: cuántos tiene una persona de cada parte del cuerpo (igual que en app.js)
+# Grammar de la Unit 2: cuántos tiene una persona de cada parte del cuerpo (igual que en app.js)
 PARTES_CUERPO = {"eye": 2, "ear": 2, "arm": 2, "hand": 2, "leg": 2, "foot": 2,
                  "head": 1, "mouth": 1, "nose": 1, "tongue": 1, "neck": 1, "chin": 1, "cheek": 2}
+# Sujetos de la Unit 2: (sujeto, verbo, cuántas personas son) (igual que SUJETOS en app.js)
+SUJETOS = [("He", "has got", 1), ("She", "has got", 1), ("They", "have got", 2)]
 EXTENSIONES = {".png", ".jpg", ".jpeg", ".webp"}
 
 # El robot se dibuja con la misma función que la versión de escritorio
@@ -76,17 +78,23 @@ def clave_audio(texto):
 
 def textos_a_decir(tarjetas):
     """Todo lo que puede decir el robot: cada palabra, cada frase de los demostrativos,
-    cada "número + objeto" de Numbers & plurals y cada frase de He / She."""
+    cada "número + objeto" de Numbers & plurals y cada frase de la Unit 2."""
     textos = {t["nombre"] for t in tarjetas} | {SALUDO}
     for t in tarjetas:
-        # He / She: "He has got two eyes", "She has got a nose"
-        n = PARTES_CUERPO.get(t["nombre"]) if t["tipo"] == "body" else None
-        if n:
+        # Unit 2: "He has got two eyes", "They have got four eyes" y, en How many?,
+        # "How many eyes has he got? He has got two eyes" (igual que frasesCuerpo en app.js)
+        veces = PARTES_CUERPO.get(t["nombre"]) if t["tipo"] == "body" else None
+        if veces:
             nombre = t["nombre"]
-            objeto = (("an " if nombre[0] in "aeiou" else "a ") + nombre if n == 1
-                      else f"{NUMEROS[n - 1]} {plural(nombre)}")
-            for persona in ("He", "She"):
-                textos.add(f"{persona} has got {objeto}")
+            for sujeto, verbo, personas in SUJETOS:
+                n = veces * personas
+                objeto = (("an " if nombre[0] in "aeiou" else "a ") + nombre if n == 1
+                          else f"{NUMEROS[n - 1]} {plural(nombre)}")
+                textos.add(f"{sujeto} {verbo} {objeto}")
+                respuesta = f"{sujeto} {verbo} {NUMEROS[n - 1]} {nombre if n == 1 else plural(nombre)}"
+                pregunta = f"How many {plural(nombre)} {verbo.split()[0]} {sujeto.lower()} got?"
+                textos.add(respuesta)
+                textos.add(f"{pregunta} {respuesta}")
         if t["tipo"] != "classroom":
             continue
         for demo, verbo, es_plural, _ in DEMOSTRATIVOS:

@@ -35,17 +35,24 @@ const APARTADOS_DEMOSTRATIVOS = [
   {clave: "demostrativos", nombre: "Demonstratives", demos: ["this", "these", "that", "those"], pasos: [0, 1, 2]},
 ];
 
-// Grammar > He / She (Unit 2): cuántos tiene una persona de cada parte del cuerpo
+// Grammar de la Unit 2: cuántos tiene una persona de cada parte del cuerpo
 // ("He has got two eyes", "She has got a nose"). Las que no están aquí no salen (igual que en actualizar_web.py)
 const PARTES_CUERPO = {eye: 2, ear: 2, arm: 2, hand: 2, leg: 2, foot: 2,
                        head: 1, mouth: 1, nose: 1, tongue: 1, neck: 1, chin: 1, cheek: 2};
-const PERSONAS = {He: "img/icons/boy.png", She: "img/icons/girl.png"};
-// Niveles de He / She: pasos 0 He/She, 1 has got / have got, 2 parte del cuerpo
-const NIVELES_PERSONAS = {
-  1: {pasos: [0], nombre: "he / she"},
-  2: {pasos: [2], nombre: "parte del cuerpo"},
-  3: {pasos: [0, 1, 2], nombre: "frase completa"},
+// Sujetos: dibujos, verbo y cuántas personas son (They: el niño y la niña, el doble de todo)
+const SUJETOS = {
+  He: {dibujos: ["img/icons/boy.png"], verbo: "has got", personas: 1},
+  She: {dibujos: ["img/icons/girl.png"], verbo: "has got", personas: 1},
+  They: {dibujos: ["img/icons/boy.png", "img/icons/girl.png"], verbo: "have got", personas: 2},
 };
+// Apartados de la Unit 2 en Grammar: qué sujetos salen y qué pasos se eligen en la prueba
+// (0 sujeto, 1 has got / have got, 2 parte del cuerpo; en How many?, 2 número y 3 parte del cuerpo)
+const APARTADOS_CUERPO = [
+  {clave: "heShe", nombre: "He / She", sujetos: ["He", "She"], pasos: [0]},
+  {clave: "hasHave", nombre: "Has got / have got", sujetos: ["He", "She", "They"], pasos: [1]},
+  {clave: "howMany", nombre: "How many?", sujetos: ["He", "She", "They"], pasos: [2, 3], pregunta: true},
+  {clave: "haveGot", nombre: "Have got", sujetos: ["He", "She", "They"], pasos: [0, 1, 2]},
+];
 
 const TARJETAS = window.DATOS.tarjetas;
 
@@ -116,7 +123,7 @@ function cargar(src) {
 const listas = new Map();  // src -> Image ya cargada (tras precargar todo)
 async function precargar() {
   const srcs = TARJETAS.map(t => t.archivo).concat(
-    ["img/icons/hand_up.png", "img/icons/brush.png", ...Object.values(PERSONAS)]);
+    ["img/icons/hand_up.png", "img/icons/brush.png", "img/icons/boy.png", "img/icons/girl.png"]);
   await Promise.all(srcs.map(async s => listas.set(s, await cargar(s))));
 }
 
@@ -254,9 +261,9 @@ const fraseNumero = (n, tarjeta) => `${capitalizar(NUMEROS[n - 1])} ${n === 1 ? 
 /** "a nose", "an eye", "two eyes" */
 const cuantas = (nombre, n) => n === 1 ? (/^[aeiou]/.test(nombre) ? "an " : "a ") + nombre : `${NUMEROS[n - 1]} ${plural(nombre)}`;
 
-/** El niño (He) o la niña (She) a la izquierda y, a la derecha, la parte del cuerpo
- * (una o dos tarjetitas, una encima de otra). Mismo tamaño que los demostrativos. */
-function componerPersona(persona, tarjeta) {
+/** El niño (He), la niña (She) o los dos (They) a la izquierda y, a la derecha, la parte del
+ * cuerpo n veces (1 o 2 en columna; 4 en dos columnas). Mismo tamaño que los demostrativos. */
+function componerPersona(sujeto, tarjeta, n) {
   const W = 800, H = 520;
   const lienzo = crear("canvas");
   lienzo.width = W;
@@ -264,28 +271,35 @@ function componerPersona(persona, tarjeta) {
   const ctx = lienzo.getContext("2d");
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, W, H);
-  const figura = listas.get(PERSONAS[persona]);
-  const fh = H * 0.9, fw = figura.width * fh / figura.height;
-  ctx.drawImage(figura, W * 0.27 - fw / 2, (H - fh) / 2, fw, fh);
+  const dibujos = SUJETOS[sujeto].dibujos.map(src => listas.get(src));
+  const fh = H * 0.9, anchos = dibujos.map(d => d.width * fh / d.height);
+  const juntos = anchos.reduce((a, b) => a + b, 0) + W * 0.02 * (dibujos.length - 1);
+  let x = W * 0.25 - juntos / 2;
+  dibujos.forEach((d, i) => {
+    ctx.drawImage(d, x, (H - fh) / 2, anchos[i], fh);
+    x += anchos[i] + W * 0.02;
+  });
   // Separador
   ctx.save();
   ctx.strokeStyle = "#d8c3a3";
   ctx.lineWidth = 3;
   ctx.setLineDash([14, 10]);
   ctx.beginPath();
-  ctx.moveTo(W * 0.5, H * 0.08); ctx.lineTo(W * 0.5, H * 0.92);
+  ctx.moveTo(W * 0.52, H * 0.08); ctx.lineTo(W * 0.52, H * 0.92);
   ctx.stroke();
   ctx.restore();
-  const n = PARTES_CUERPO[tarjeta.nombre];
+  // Siempre el tamaño de una rejilla de 2 x 2, para que una sola no salga gigante
   const obj = listas.get(tarjeta.archivo);
-  const celdaH = H * 0.86 / 2;  // siempre el tamaño de dos, para que una sola no salga gigante
-  const esc = Math.min(W * 0.3 / obj.width, celdaH * 0.78 / obj.height);
+  const columnas = n > 2 ? 2 : 1, filas = Math.min(n, 2);
+  const celdaW = W * 0.4 / 2, celdaH = H * 0.86 / 2;
+  const esc = Math.min(celdaW * 0.78 / obj.width, celdaH * 0.74 / obj.height);
   const ow = obj.width * esc, oh = obj.height * esc;
-  const hueco = H * 0.08;
-  let y = (H - (n * oh + (n - 1) * hueco)) / 2;
+  const huecoX = W * 0.05, huecoY = H * 0.08;
+  const x0 = W * 0.76 - (columnas * ow + (columnas - 1) * huecoX) / 2;
+  const y0 = (H - (filas * oh + (filas - 1) * huecoY)) / 2;
   for (let i = 0; i < n; i++) {
-    tarjetita(ctx, obj, W * 0.75 - ow / 2, y, ow, oh);
-    y += oh + hueco;
+    const c = Math.floor(i / filas), f = i % filas;
+    tarjetita(ctx, obj, x0 + c * (ow + huecoX), y0 + f * (oh + huecoY), ow, oh);
   }
   return lienzo;
 }
@@ -862,33 +876,56 @@ function nuevoNumero(tarjetas) {
   };
 }
 
-/* ---------- Grammar > He / She ---------- */
+/* ---------- Grammar > Unit 2 (partes del cuerpo) ---------- */
 
-/** Frases "He has got two eyes" / "She has got a nose": de cada parte del cuerpo, con él y con ella. */
-function frasesPersonas(tarjetas) {
-  return tarjetas.filter(t => PARTES_CUERPO[t.nombre]).flatMap(t => ["He", "She"].map(persona =>
-    ({persona, tarjeta: t, objeto: cuantas(t.nombre, PARTES_CUERPO[t.nombre])})));
+/** Frases de un apartado de la Unit 2: de cada parte del cuerpo, una por sujeto.
+ * {sujeto, verbo, tarjeta, n, objeto ("two eyes"), respuesta, pregunta (solo en How many?)} */
+function frasesCuerpo(tarjetas, apartado) {
+  return tarjetas.filter(t => PARTES_CUERPO[t.nombre]).flatMap(t => apartado.sujetos.map(sujeto => {
+    const {verbo, personas} = SUJETOS[sujeto];
+    const n = PARTES_CUERPO[t.nombre] * personas;
+    const frase = {sujeto, verbo, tarjeta: t, n};
+    if (apartado.pregunta) {
+      // "How many eyes has he got?" "He has got two eyes" ("one nose", no "a nose")
+      frase.pregunta = `How many ${plural(t.nombre)} ${verbo.split(" ")[0]} ${sujeto.toLowerCase()} got?`;
+      frase.objeto = `${NUMEROS[n - 1]} ${n === 1 ? t.nombre : plural(t.nombre)}`;
+    } else {
+      frase.objeto = cuantas(t.nombre, n);
+    }
+    frase.respuesta = `${sujeto} ${verbo} ${frase.objeto}`;
+    return frase;
+  }));
 }
-const frasePersona = f => `${f.persona} has got ${f.objeto}`;
+/** Texto de la tarjeta de estudiar: la frase, con la pregunta delante en How many? */
+const textoCuerpo = f => f.pregunta ? `${f.pregunta} ${f.respuesta}` : f.respuesta;
 
-/** Ejercicio nuevo de He / She: {opciones, correctas, lienzo}. estado guarda las frases pendientes. */
-function nuevaPersona(tarjetas, estado) {
-  if (!estado.frases || !estado.frases.length) estado.frases = barajar(frasesPersonas(tarjetas));
+/** Ejercicio nuevo de un apartado de la Unit 2: {opciones, correctas, lienzo, pregunta}.
+ * estado guarda las frases pendientes. */
+function nuevoCuerpo(tarjetas, estado, apartado) {
+  if (!estado.frases || !estado.frases.length) estado.frases = barajar(frasesCuerpo(tarjetas, apartado));
   const actual = estado.frases.pop();
-  const {tarjeta} = actual, n = PARTES_CUERPO[tarjeta.nombre];
+  const {sujeto, verbo, tarjeta, n} = actual;
+  const lienzo = componerPersona(sujeto, tarjeta, n);
+  const verbos = ["has got", "have got"];
+  if (apartado.pregunta) {
+    // Número (de one a four, ordenados) y la parte del cuerpo en singular o en plural
+    return {
+      opciones: [[sujeto], verbos, NUMEROS.slice(0, 4), [tarjeta.nombre, plural(tarjeta.nombre)]],
+      correctas: [sujeto, verbo, NUMEROS[n - 1], n === 1 ? tarjeta.nombre : plural(tarjeta.nombre)],
+      pregunta: actual.pregunta, lienzo};
+  }
   // La otra opción: la misma parte con otro número (an eye / two eyes) o una parte distinta
   let otro;
-  if (n === 2 && Math.random() < 0.5) otro = cuantas(tarjeta.nombre, 1);
+  if (n > 1 && Math.random() < 0.5) otro = cuantas(tarjeta.nombre, n === 2 ? 1 : 2);
   else if (n === 1 && Math.random() < 0.3) otro = cuantas(tarjeta.nombre, 2);
   else {
     const otra = azar(tarjetas.filter(t => t !== tarjeta && PARTES_CUERPO[t.nombre]));
-    otro = cuantas(otra.nombre, PARTES_CUERPO[otra.nombre]);
+    otro = cuantas(otra.nombre, PARTES_CUERPO[otra.nombre] * SUJETOS[sujeto].personas);
   }
   return {
-    opciones: [["He", "She"], ["has got", "have got"], barajar([actual.objeto, otro])],
-    correctas: [actual.persona, "has got", actual.objeto],
-    lienzo: componerPersona(actual.persona, tarjeta),
-  };
+    opciones: [apartado.sujetos, verbos, barajar([actual.objeto, otro])],
+    correctas: [sujeto, verbo, actual.objeto],
+    lienzo};
 }
 
 /** Prueba de Grammar: construir la frase por pasos y comprobarla con el robot.
@@ -906,7 +943,7 @@ class VistaFrasePrueba {
     this.hueco = crear("div", {class: "hueco"}, this.marco);
     new ResizeObserver(() => this.redimensionar()).observe(this.hueco);
 
-    this.filas = [0, 1, 2].map(() => crear("div", {class: "paso"}));
+    this.filas = [0, 1, 2, 3].map(() => crear("div", {class: "paso"}));
     this.frase = crear("div", {class: "caja frase"});
     const cajas = crear("div", {class: "cajas"}, crear("div", {class: "caja pasos"}, ...this.filas), this.frase);
 
@@ -949,6 +986,7 @@ class VistaFrasePrueba {
   }
 
   siguiente() {
+    this.pregunta = null;  // solo algunos ejercicios traen pregunta (How many?)
     Object.assign(this, this.config.nuevo(this.tarjetas, this.estado));
     this.corregida = false;
     this.robot.ponerAnimo(null);
@@ -990,7 +1028,9 @@ class VistaFrasePrueba {
         return b;
       }));
     });
-    this.frase.textContent = this.elegido.map(e => e || "___").join(" ") + ".";
+    const respuesta = this.elegido.map(e => e || "___").join(" ") + ".";
+    this.frase.replaceChildren(...(this.pregunta ? [crear("div", {class: "pregunta"}, this.pregunta)] : []),
+                               crear("div", {}, respuesta));
     this.siguienteBtn.disabled = !this.corregida;
     this.robot.activo = this.elegido.every(Boolean);
     this.arrastre.actualizar();
@@ -1123,13 +1163,6 @@ const vistas = {
     texto: c => fraseNumero(c.n, c.tarjeta),
     proporcion: 1.25, clase: "tarjeta-frase"}),
   numerosPrueba: new VistaFrasePrueba({niveles: NIVELES_NUMEROS, nuevo: nuevoNumero, clave: "nivel_numeros"}),
-  // He / She para estudiar: de cada parte del cuerpo, él y ella seguidos
-  personasEstudio: new VistaVocabulario({
-    preparar: tarjetas => barajar([...tarjetas]).flatMap(t => frasesPersonas([t])),
-    dibujo: f => componerPersona(f.persona, f.tarjeta),
-    texto: frasePersona,
-    proporcion: 1.25, clase: "tarjeta-frase"}),
-  personasPrueba: new VistaFrasePrueba({niveles: NIVELES_PERSONAS, nuevo: nuevaPersona, clave: "nivel_personas"}),
 };
 // Cada apartado de demostrativos: <clave>Estudio y <clave>Prueba
 for (const {clave, demos, pasos} of APARTADOS_DEMOSTRATIVOS) {
@@ -1139,6 +1172,16 @@ for (const {clave, demos, pasos} of APARTADOS_DEMOSTRATIVOS) {
     texto: f => `${f.demo} ${f.verbo} ${f.objeto}`,
     proporcion: 1.25, clase: "tarjeta-frase"});
   vistas[clave + "Prueba"] = new VistaFrasePrueba({pasos, nuevo: (t, estado) => nuevoDemostrativo(t, estado, demos)});
+}
+// Cada apartado de la Unit 2: de cada parte del cuerpo, sus frases seguidas (He, She, They)
+for (const apartado of APARTADOS_CUERPO) {
+  vistas[apartado.clave + "Estudio"] = new VistaVocabulario({
+    preparar: tarjetas => barajar([...tarjetas]).flatMap(t => frasesCuerpo([t], apartado)),
+    dibujo: f => componerPersona(f.sujeto, f.tarjeta, f.n),
+    texto: textoCuerpo,
+    proporcion: 1.25, clase: "tarjeta-frase"});
+  vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({
+    pasos: apartado.pasos, nuevo: (t, estado) => nuevoCuerpo(t, estado, apartado)});
 }
 let vistaActual = null;
 
@@ -1158,7 +1201,7 @@ function construirMenu() {
      grammar: [...APARTADOS_DEMOSTRATIVOS.map(a => [a.clave, ["classroom"], a.nombre]),
                ["numeros", ["classroom"], "Numbers & plurals"]]},
     {nombre: "Unit 2", tipos: ["body"],
-     grammar: [["personas", ["body"], "He / She"]]},
+     grammar: APARTADOS_CUERPO.map(a => [a.clave, ["body"], a.nombre])},
   ];
   const conTarjetas = tipos => tipos.filter(t => TARJETAS.some(c => c.tipo === t));
   // Apartados (Grammar, Vocabulary) > unidades > secciones [vista, tipos de tarjeta, nombre, título].
@@ -1176,30 +1219,28 @@ function construirMenu() {
     const b = crear("button", {class: clase, onclick: () => abrirSeccion(vista, tipos, titulo, b)}, nombre);
     return b;
   };
+  // Apartados y unidades se pliegan y despliegan tocando su nombre; al abrir la app, todo plegado
   for (const [apartado, generales, porUnidad] of apartados) {
-    // El apartado se pliega y despliega tocando su nombre (se recuerda en el móvil)
-    const contenido = crear("div", {class: "contenido-leccion"});
-    const cabecera = crear("button", {class: "leccion", "aria-expanded": "true",
-                                      onclick: () => plegarLeccion(apartado, cabecera, contenido)}, apartado);
-    menu.append(cabecera, contenido);
+    const contenido = plegable(menu, apartado, "leccion");
     contenido.append(...generales.map(s => boton(s, "general")));
     for (const [unidad, secciones] of porUnidad) {
-      contenido.append(crear("h3", {}, unidad), ...secciones.map(s => boton(s)));
+      plegable(contenido, unidad, "unidad").append(...secciones.map(s => boton(s)));
     }
-    let plegada = false;
-    try { plegada = localStorage.getItem("plegada:" + apartado) === "1"; } catch { /* sin almacenamiento */ }
-    if (plegada) plegarLeccion(apartado, cabecera, contenido);
   }
   // Abajo del todo: elegir otro asistente (otra voz)
   menu.append(crear("div", {class: "menu-pie"}, crear("h2", {}, "Assistant"),
               crear("button", {onclick: () => { abrirMenu(false); mostrarSelector(); }}, "Change assistant")));
 }
 
-function plegarLeccion(leccion, cabecera, contenido) {
-  const plegada = !contenido.hidden;
-  contenido.hidden = plegada;
-  cabecera.setAttribute("aria-expanded", String(!plegada));
-  try { localStorage.setItem("plegada:" + leccion, plegada ? "1" : "0"); } catch { /* sin almacenamiento */ }
+/** Cabecera que pliega y despliega su contenido (empieza plegado). Devuelve el contenido. */
+function plegable(padre, titulo, clase) {
+  const contenido = crear("div", {hidden: ""});
+  const cabecera = crear("button", {class: `plegable ${clase}`, "aria-expanded": "false", onclick: () => {
+    contenido.hidden = !contenido.hidden;
+    cabecera.setAttribute("aria-expanded", String(!contenido.hidden));
+  }}, titulo);
+  padre.append(cabecera, contenido);
+  return contenido;
 }
 
 /* Iconos de la barra para los modos de Vocabulary: libro (estudiar) y bandera de cuadros (prueba) */
@@ -1223,10 +1264,9 @@ const SVG_BANDERA = (() => {
 // Modos de cada sección: [vista, icono, nombre]; el primero es con el que se abre
 const MODOS = {
   vocab: [["vocab", SVG_LIBRO, "Estudiar"], ["listen", SVG_BANDERA, "Prueba de listening"]],
-  ...Object.fromEntries(APARTADOS_DEMOSTRATIVOS.map(({clave}) =>
+  ...Object.fromEntries([...APARTADOS_DEMOSTRATIVOS, ...APARTADOS_CUERPO].map(({clave}) =>
     [clave, [[clave + "Estudio", SVG_LIBRO, "Estudiar"], [clave + "Prueba", SVG_BANDERA, "Prueba"]]])),
   numeros: [["numerosEstudio", SVG_LIBRO, "Estudiar"], ["numerosPrueba", SVG_BANDERA, "Prueba"]],
-  personas: [["personasEstudio", SVG_LIBRO, "Estudiar"], ["personasPrueba", SVG_BANDERA, "Prueba"]],
 };
 
 const modosBarra = document.getElementById("modos-barra");
@@ -1238,9 +1278,10 @@ function abrirSeccion(vista, tipos, titulo, boton) {
   menu.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b === boton));
   document.getElementById("titulo").textContent = titulo;
   // Las tarjetas de los tipos de la sección (en números, sin los que solo tienen plural: "one scissors";
-  // en He / She, solo las partes del cuerpo que tienen frase)
+  // en la Unit 2, solo las partes del cuerpo que tienen frase)
+  const cuerpo = APARTADOS_CUERPO.some(a => a.clave === vista);
   tarjetasSeccion = TARJETAS.filter(t => tipos.includes(t.tipo) &&
-    !(vista === "numeros" && SOLO_PLURAL.has(t.nombre)) && !(vista === "personas" && !PARTES_CUERPO[t.nombre]));
+    !(vista === "numeros" && SOLO_PLURAL.has(t.nombre)) && !(cuerpo && !PARTES_CUERPO[t.nombre]));
   modosBarra.replaceChildren(...MODOS[vista].map(([modo, icono, nombre]) => {
     const b = crear("button", {"data-modo": modo, title: nombre, "aria-label": nombre,
                                onclick: () => ponerVista(modo)});
