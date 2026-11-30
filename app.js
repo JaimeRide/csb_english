@@ -53,6 +53,16 @@ const SUJETOS = {
   They: {dibujos: ["img/icons/boy.png", "img/icons/girl.png"], verbo: "have got", personas: 2},
 };
 const TODOS_SUJETOS = ["I", "You", "He", "She", "It", "They"];
+// To be con Feelings ("I am happy", "They are tired"): verbo de cada sujeto y qué cara pone
+// (la del niño o la de la niña de cada tarjeta de Feelings; They, las dos). Sin It: el robot no tiene caras
+const SER = {I: "am", You: "are", He: "is", She: "is", They: "are"};
+const CARAS = {I: ["girl"], You: ["girl"], He: ["boy"], She: ["girl"], They: ["boy", "girl"]};
+// Apartados de To be en Grammar (Unit 2): pasos 0 sujeto, 1 am / is / are, 2 sentimiento
+const APARTADOS_SER = [
+  {clave: "amIsAre", nombre: "Am / is / are", pasos: [1]},
+  {clave: "feelings", nombre: "Feelings", pasos: [2]},
+  {clave: "toBe", nombre: "To be", pasos: [0, 1, 2]},
+];
 /** ¿Sale esta parte del cuerpo con este sujeto? */
 const tieneParte = (sujeto, nombre) => Boolean(PARTES_CUERPO[nombre]) &&
   (!SUJETOS[sujeto].partes || SUJETOS[sujeto].partes.includes(nombre));
@@ -278,9 +288,19 @@ const fraseNumero = (n, tarjeta) => `${capitalizar(NUMEROS[n - 1])} ${n === 1 ? 
 /** "a nose", "an eye", "two eyes" */
 const cuantas = (nombre, n) => n === 1 ? (/^[aeiou]/.test(nombre) ? "an " : "a ") + nombre : `${NUMEROS[n - 1]} ${plural(nombre)}`;
 
-/** El niño (He), la niña (She), el robot (It) o el niño y la niña (They) a la izquierda y, a la derecha, la parte del
- * cuerpo n veces (1 o 2 en columna; 4 en dos columnas). Mismo tamaño que los demostrativos. */
+/** El sujeto a la izquierda (el niño, la niña, el robot, el niño y la niña, o la niña
+ * señalándose o señalándote) y, a la derecha, la parte del cuerpo n veces. */
 function componerPersona(sujeto, tarjeta, n) {
+  return componerSujeto(sujeto, Array(n).fill(tarjeta.archivo));
+}
+
+/** Dibujo de una tarjeta de Feelings con la cara del niño o de la niña. */
+const cara = (tarjeta, quien) => (tarjeta.variantes || []).find(a => a.includes(`.${quien}.`)) || tarjeta.archivo;
+
+/** El sujeto a la izquierda y, a la derecha, esos dibujos en tarjetitas (1 o 2 en columna;
+ * 3 o 4 en dos columnas). Mismo tamaño que los demostrativos. grande: ocupan todo el hueco
+ * (las caras de Feelings); si no, siempre el tamaño de una rejilla de 2 x 2. */
+function componerSujeto(sujeto, archivos, grande = false) {
   const W = 800, H = 520;
   const lienzo = crear("canvas");
   lienzo.width = W;
@@ -305,10 +325,11 @@ function componerPersona(sujeto, tarjeta, n) {
   ctx.moveTo(W * 0.52, H * 0.08); ctx.lineTo(W * 0.52, H * 0.92);
   ctx.stroke();
   ctx.restore();
-  // Siempre el tamaño de una rejilla de 2 x 2, para que una sola no salga gigante
-  const obj = listas.get(tarjeta.archivo);
+  // Sin grande, siempre el tamaño de una rejilla de 2 x 2, para que una sola no salga gigante
+  const n = archivos.length;
+  const obj = listas.get(archivos[0]);  // todos del mismo tamaño
   const columnas = n > 2 ? 2 : 1, filas = Math.min(n, 2);
-  const celdaW = W * 0.4 / 2, celdaH = H * 0.86 / 2;
+  const celdaW = W * 0.4 / (grande ? columnas : 2), celdaH = H * 0.86 / (grande ? filas : 2);
   const esc = Math.min(celdaW * 0.78 / obj.width, celdaH * 0.74 / obj.height);
   const ow = obj.width * esc, oh = obj.height * esc;
   const huecoX = W * 0.05, huecoY = H * 0.08;
@@ -316,7 +337,7 @@ function componerPersona(sujeto, tarjeta, n) {
   const y0 = (H - (filas * oh + (filas - 1) * huecoY)) / 2;
   for (let i = 0; i < n; i++) {
     const c = Math.floor(i / filas), f = i % filas;
-    tarjetita(ctx, obj, x0 + c * (ow + huecoX), y0 + f * (oh + huecoY), ow, oh);
+    tarjetita(ctx, listas.get(archivos[i]), x0 + c * (ow + huecoX), y0 + f * (oh + huecoY), ow, oh);
   }
   return lienzo;
 }
@@ -950,6 +971,26 @@ function nuevoCuerpo(tarjetas, estado, apartado) {
     lienzo};
 }
 
+/* ---------- Grammar > To be con Feelings (Unit 2) ---------- */
+
+/** Frases "I am happy", "He is sad"...: de cada sentimiento, una por sujeto. */
+function frasesSer(tarjetas) {
+  return tarjetas.flatMap(t => Object.keys(SER).map(sujeto =>
+    ({sujeto, verbo: SER[sujeto], tarjeta: t, respuesta: `${sujeto} ${SER[sujeto]} ${t.nombre}`})));
+}
+const dibujoSer = f => componerSujeto(f.sujeto, CARAS[f.sujeto].map(q => cara(f.tarjeta, q)), true);
+
+/** Ejercicio nuevo de To be: {opciones, correctas, lienzo}. estado guarda las frases pendientes. */
+function nuevoSer(tarjetas, estado) {
+  if (!estado.frases || !estado.frases.length) estado.frases = barajar(frasesSer(tarjetas));
+  const actual = estado.frases.pop();
+  const otro = azar(tarjetas.filter(t => t !== actual.tarjeta)).nombre;
+  return {
+    opciones: [Object.keys(SER), ["am", "is", "are"], barajar([actual.tarjeta.nombre, otro])],
+    correctas: [actual.sujeto, actual.verbo, actual.tarjeta.nombre],
+    lienzo: dibujoSer(actual)};
+}
+
 /** Prueba de Grammar: construir la frase por pasos y comprobarla con el robot.
  * config: {nuevo(tarjetas, estado) -> {opciones, correctas, lienzo}} y, o bien pasos (fijos),
  * o bien niveles + clave (se elige el nivel al entrar y se recuerda con esa clave). */
@@ -1205,6 +1246,15 @@ for (const apartado of APARTADOS_CUERPO) {
   vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({
     pasos: apartado.pasos, nuevo: (t, estado) => nuevoCuerpo(t, estado, apartado)});
 }
+// Cada apartado de To be: de cada sentimiento, sus frases seguidas (I, You, He, She, They)
+for (const apartado of APARTADOS_SER) {
+  vistas[apartado.clave + "Estudio"] = new VistaVocabulario({
+    preparar: tarjetas => barajar([...tarjetas]).flatMap(t => frasesSer([t])),
+    dibujo: dibujoSer,
+    texto: f => f.respuesta,
+    proporcion: 1.25, clase: "tarjeta-frase"});
+  vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({pasos: apartado.pasos, nuevo: nuevoSer});
+}
 let vistaActual = null;
 
 const menu = document.getElementById("menu");
@@ -1223,7 +1273,8 @@ function construirMenu() {
      grammar: [...APARTADOS_DEMOSTRATIVOS.map(a => [a.clave, ["classroom"], a.nombre]),
                ["numeros", ["classroom"], "Numbers & plurals"]]},
     {nombre: "Unit 2", tipos: ["body", "feeling"],
-     grammar: APARTADOS_CUERPO.map(a => [a.clave, ["body"], a.nombre])},
+     grammar: [...APARTADOS_CUERPO.map(a => [a.clave, ["body"], a.nombre]),
+               ...APARTADOS_SER.map(a => [a.clave, ["feeling"], a.nombre])]},
   ];
   const conTarjetas = tipos => tipos.filter(t => TARJETAS.some(c => c.tipo === t));
   // Apartados (Grammar, Vocabulary) > unidades > secciones [vista, tipos de tarjeta, nombre, título].
@@ -1286,7 +1337,7 @@ const SVG_BANDERA = (() => {
 // Modos de cada sección: [vista, icono, nombre]; el primero es con el que se abre
 const MODOS = {
   vocab: [["vocab", SVG_LIBRO, "Estudiar"], ["listen", SVG_BANDERA, "Prueba de listening"]],
-  ...Object.fromEntries([...APARTADOS_DEMOSTRATIVOS, ...APARTADOS_CUERPO].map(({clave}) =>
+  ...Object.fromEntries([...APARTADOS_DEMOSTRATIVOS, ...APARTADOS_CUERPO, ...APARTADOS_SER].map(({clave}) =>
     [clave, [[clave + "Estudio", SVG_LIBRO, "Estudiar"], [clave + "Prueba", SVG_BANDERA, "Prueba"]]])),
   numeros: [["numerosEstudio", SVG_LIBRO, "Estudiar"], ["numerosPrueba", SVG_BANDERA, "Prueba"]],
 };

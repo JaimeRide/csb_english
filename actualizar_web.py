@@ -106,6 +106,10 @@ def textos_a_decir(tarjetas):
                 pregunta = f"How many {plural(nombre)} {verbo.split()[0]} {sujeto.lower()} got?"
                 textos.add(respuesta)
                 textos.add(f"{pregunta} {respuesta}")
+        # To be con Feelings: "I am happy", "They are tired" (igual que SER en app.js)
+        if t["tipo"] == "feeling":
+            for sujeto, verbo in (("I", "am"), ("You", "are"), ("He", "is"), ("She", "is"), ("They", "are")):
+                textos.add(f"{sujeto} {verbo} {t['nombre']}")
         if t["tipo"] != "classroom":
             continue
         for demo, verbo, es_plural, _ in DEMOSTRATIVOS:
