@@ -1,11 +1,16 @@
 // Generado por actualizar_web.py: no editar a mano
 window.DATOS = {
- "version": "466132b814",
+ "version": "6c1dbbdf64",
  "tarjetas": [
   {
    "tipo": "body",
    "nombre": "arm",
    "archivo": "img/body/body_arm.png"
+  },
+  {
+   "tipo": "body",
+   "nombre": "chin",
+   "archivo": "img/body/body_chin.png"
   },
   {
    "tipo": "body",
@@ -236,6 +241,7 @@ window.DATOS = {
    "blue",
    "brown",
    "chair",
+   "chin",
    "computer",
    "desk",
    "ear",
@@ -284,6 +290,7 @@ window.DATOS = {
    "green",
    "grey",
    "hand",
+   "he_has_got_a_chin",
    "he_has_got_a_head",
    "he_has_got_a_mouth",
    "he_has_got_a_neck",
@@ -350,6 +357,7 @@ window.DATOS = {
    "seven_sharpeners",
    "seven_tapes",
    "sharpener",
+   "she_has_got_a_chin",
    "she_has_got_a_head",
    "she_has_got_a_mouth",
    "she_has_got_a_neck",
@@ -476,6 +484,7 @@ window.DATOS = {
    "blue",
    "brown",
    "chair",
+   "chin",
    "computer",
    "desk",
    "ear",
@@ -524,6 +533,7 @@ window.DATOS = {
    "green",
    "grey",
    "hand",
+   "he_has_got_a_chin",
    "he_has_got_a_head",
    "he_has_got_a_mouth",
    "he_has_got_a_neck",
@@ -590,6 +600,7 @@ window.DATOS = {
    "seven_sharpeners",
    "seven_tapes",
    "sharpener",
+   "she_has_got_a_chin",
    "she_has_got_a_head",
    "she_has_got_a_mouth",
    "she_has_got_a_neck",

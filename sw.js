@@ -1,5 +1,5 @@
 // Generado por actualizar_web.py: no editar a mano
-const CACHE = "ingles-466132b814";
+const CACHE = "ingles-6c1dbbdf64";
 const ARCHIVOS = [
  "./",
  "index.html",
@@ -9,6 +9,7 @@ const ARCHIVOS = [
  "img/app-192.png",
  "img/app-512.png",
  "img/body/body_arm.png",
+ "img/body/body_chin.png",
  "img/body/body_ear.png",
  "img/body/body_eye.png",
  "img/body/body_foot.png",
@@ -63,6 +64,7 @@ const ARCHIVOS = [
  "audio/alba/blue.ogg",
  "audio/alba/brown.ogg",
  "audio/alba/chair.ogg",
+ "audio/alba/chin.ogg",
  "audio/alba/computer.ogg",
  "audio/alba/desk.ogg",
  "audio/alba/ear.ogg",
@@ -111,6 +113,7 @@ const ARCHIVOS = [
  "audio/alba/green.ogg",
  "audio/alba/grey.ogg",
  "audio/alba/hand.ogg",
+ "audio/alba/he_has_got_a_chin.ogg",
  "audio/alba/he_has_got_a_head.ogg",
  "audio/alba/he_has_got_a_mouth.ogg",
  "audio/alba/he_has_got_a_neck.ogg",
@@ -177,6 +180,7 @@ const ARCHIVOS = [
  "audio/alba/seven_sharpeners.ogg",
  "audio/alba/seven_tapes.ogg",
  "audio/alba/sharpener.ogg",
+ "audio/alba/she_has_got_a_chin.ogg",
  "audio/alba/she_has_got_a_head.ogg",
  "audio/alba/she_has_got_a_mouth.ogg",
  "audio/alba/she_has_got_a_neck.ogg",
@@ -301,6 +305,7 @@ const ARCHIVOS = [
  "audio/alan/blue.ogg",
  "audio/alan/brown.ogg",
  "audio/alan/chair.ogg",
+ "audio/alan/chin.ogg",
  "audio/alan/computer.ogg",
  "audio/alan/desk.ogg",
  "audio/alan/ear.ogg",
@@ -349,6 +354,7 @@ const ARCHIVOS = [
  "audio/alan/green.ogg",
  "audio/alan/grey.ogg",
  "audio/alan/hand.ogg",
+ "audio/alan/he_has_got_a_chin.ogg",
  "audio/alan/he_has_got_a_head.ogg",
  "audio/alan/he_has_got_a_mouth.ogg",
  "audio/alan/he_has_got_a_neck.ogg",
@@ -415,6 +421,7 @@ const ARCHIVOS = [
  "audio/alan/seven_sharpeners.ogg",
  "audio/alan/seven_tapes.ogg",
  "audio/alan/sharpener.ogg",
+ "audio/alan/she_has_got_a_chin.ogg",
  "audio/alan/she_has_got_a_head.ogg",
  "audio/alan/she_has_got_a_mouth.ogg",
  "audio/alan/she_has_got_a_neck.ogg",
