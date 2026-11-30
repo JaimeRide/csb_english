@@ -1,6 +1,6 @@
 // Generado por actualizar_web.py: no editar a mano
 window.DATOS = {
- "version": "54b1945ca1",
+ "version": "7525303a2f",
  "tarjetas": [
   {
    "tipo": "body",
@@ -211,6 +211,15 @@ window.DATOS = {
   },
   {
    "tipo": "feeling",
+   "nombre": "hungry",
+   "archivo": "img/feelings/feeling_hungry.boy.png",
+   "variantes": [
+    "img/feelings/feeling_hungry.boy.png",
+    "img/feelings/feeling_hungry.girl.png"
+   ]
+  },
+  {
+   "tipo": "feeling",
    "nombre": "sad",
    "archivo": "img/feelings/feeling_sad.boy.png",
    "variantes": [
@@ -234,6 +243,15 @@ window.DATOS = {
    "variantes": [
     "img/feelings/feeling_surprised.boy.png",
     "img/feelings/feeling_surprised.girl.png"
+   ]
+  },
+  {
+   "tipo": "feeling",
+   "nombre": "tired",
+   "archivo": "img/feelings/feeling_tired.boy.png",
+   "variantes": [
+    "img/feelings/feeling_tired.boy.png",
+    "img/feelings/feeling_tired.girl.png"
    ]
   },
   {
@@ -403,6 +421,7 @@ window.DATOS = {
    "how_many_tongues_has_he_got_he_has_got_one_tongue",
    "how_many_tongues_has_she_got_she_has_got_one_tongue",
    "how_many_tongues_have_they_got_they_have_got_two_tongues",
+   "hungry",
    "leg",
    "marker",
    "mouth",
@@ -579,6 +598,7 @@ window.DATOS = {
    "three_pencils",
    "three_sharpeners",
    "three_tapes",
+   "tired",
    "tongue",
    "tooth",
    "two",
@@ -712,6 +732,7 @@ window.DATOS = {
    "how_many_tongues_has_he_got_he_has_got_one_tongue",
    "how_many_tongues_has_she_got_she_has_got_one_tongue",
    "how_many_tongues_have_they_got_they_have_got_two_tongues",
+   "hungry",
    "leg",
    "marker",
    "mouth",
@@ -888,6 +909,7 @@ window.DATOS = {
    "three_pencils",
    "three_sharpeners",
    "three_tapes",
+   "tired",
    "tongue",
    "tooth",
    "two",
