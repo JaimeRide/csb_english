@@ -38,7 +38,8 @@ const APARTADOS_DEMOSTRATIVOS = [
 // Grammar de la Unit 2: cuántos tiene una persona de cada parte del cuerpo
 // ("He has got two eyes", "She has got a nose"). Las que no están aquí no salen (igual que en actualizar_web.py)
 const PARTES_CUERPO = {eye: 2, ear: 2, arm: 2, hand: 2, leg: 2, foot: 2,
-                       head: 1, mouth: 1, nose: 1, tongue: 1, neck: 1, chin: 1, cheek: 2};
+                       head: 1, mouth: 1, nose: 1, tongue: 1, neck: 1, chin: 1, cheek: 2, elbow: 2};
+// finger no sale en Grammar: serían "ten fingers" (no caben en el dibujo ni en How many?)
 // Sujetos: dibujos, verbo y cuántas personas son (They: el niño y la niña, el doble de todo).
 // partes: solo esas partes del cuerpo (el robot no tiene nariz, lengua, barbilla ni cuello).
 // I y You: la niña se señala a sí misma o te señala a ti. En How many? solo sale You, y se
@@ -49,7 +50,7 @@ const SUJETOS = {
   He: {dibujos: ["img/icons/boy.png"], verbo: "has got", personas: 1},
   She: {dibujos: ["img/icons/girl.png"], verbo: "has got", personas: 1},
   It: {dibujos: ["img/icons/robot.png"], verbo: "has got", personas: 1,
-       partes: ["eye", "ear", "mouth", "head", "arm", "hand", "leg", "foot"]},
+       partes: ["eye", "ear", "mouth", "head", "arm", "hand", "leg", "foot", "elbow"]},
   They: {dibujos: ["img/icons/boy.png", "img/icons/girl.png"], verbo: "have got", personas: 2},
 };
 const TODOS_SUJETOS = ["I", "You", "He", "She", "It", "They"];
