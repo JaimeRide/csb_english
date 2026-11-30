@@ -34,6 +34,9 @@ AJUSTES_VOZ = {"velocidad": 1.1, "mezcla": 0.35, "anillo_hz": 55.0, "eco_ms": 9.
 SALUDO = "Hello!"  # lo dice el robot elegido en el selector
 # Grammar > Numbers & plurals: "One desk", "Five desks"... (igual que en app.js)
 NUMEROS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+# Grammar > He / She: cuántos tiene una persona de cada parte del cuerpo (igual que en app.js)
+PARTES_CUERPO = {"eye": 2, "ear": 2, "arm": 2, "hand": 2, "leg": 2, "foot": 2,
+                 "head": 1, "mouth": 1, "nose": 1, "tongue": 1, "neck": 1, "chin": 1, "cheek": 2}
 EXTENSIONES = {".png", ".jpg", ".jpeg", ".webp"}
 
 # El robot se dibuja con la misma función que la versión de escritorio
@@ -72,10 +75,18 @@ def clave_audio(texto):
 
 
 def textos_a_decir(tarjetas):
-    """Todo lo que puede decir el robot: cada palabra, cada frase de los demostrativos
-    y cada "número + objeto" de Numbers & plurals."""
+    """Todo lo que puede decir el robot: cada palabra, cada frase de los demostrativos,
+    cada "número + objeto" de Numbers & plurals y cada frase de He / She."""
     textos = {t["nombre"] for t in tarjetas} | {SALUDO}
     for t in tarjetas:
+        # He / She: "He has got two eyes", "She has got a nose"
+        n = PARTES_CUERPO.get(t["nombre"]) if t["tipo"] == "body" else None
+        if n:
+            nombre = t["nombre"]
+            objeto = (("an " if nombre[0] in "aeiou" else "a ") + nombre if n == 1
+                      else f"{NUMEROS[n - 1]} {plural(nombre)}")
+            for persona in ("He", "She"):
+                textos.add(f"{persona} has got {objeto}")
         if t["tipo"] != "classroom":
             continue
         for demo, verbo, es_plural, _ in DEMOSTRATIVOS:
@@ -155,7 +166,7 @@ def main():
             tarjetas.append({"tipo": tipo, "nombre": nombre.replace("_", " "),
                              "archivo": destino.relative_to(WEB).as_posix()})
 
-    for icono in ("hand_up.png", "brush.png"):
+    for icono in ("hand_up.png", "brush.png", "boy.png", "girl.png"):
         shutil.copy2(TARJETAS / "icons" / icono, IMG / "icons" / icono)
 
     # Iconos de la app: el robot delante de la bandera del Reino Unido

@@ -8,11 +8,11 @@
  */
 
 const EJERCICIOS_DESCANSO = 20;  // ejercicios hasta que el robot se sobrecarga y pide descanso
-const TODOS = "all";
 // Nombre y orden de los tipos conocidos; los demás van al final tal cual
 const NOMBRES_TIPO = {color: "Colours", classroom: "Classroom", animal: "Animals",
-                      number: "Numbers", action: "Actions", food: "Food"};
+                      number: "Numbers", body: "Body", action: "Actions", food: "Food"};
 const SOLO_PLURAL = new Set(["scissors"]);  // nombres sin singular
+const PLURALES_IRREGULARES = {foot: "feet", tooth: "teeth"};  // igual que en tarjetas.py
 // Demostrativos: [palabra, verbo, plural, cerca]
 const DEMOSTRATIVOS = [["this", "is", false, true], ["these", "are", true, true],
                        ["that", "is", false, false], ["those", "are", true, false]];
@@ -34,6 +34,18 @@ const APARTADOS_DEMOSTRATIVOS = [
   {clave: "isAre", nombre: "Is / are", demos: ["this", "these", "that", "those"], pasos: [1]},
   {clave: "demostrativos", nombre: "Demonstratives", demos: ["this", "these", "that", "those"], pasos: [0, 1, 2]},
 ];
+
+// Grammar > He / She (Unit 2): cuántos tiene una persona de cada parte del cuerpo
+// ("He has got two eyes", "She has got a nose"). Las que no están aquí no salen (igual que en actualizar_web.py)
+const PARTES_CUERPO = {eye: 2, ear: 2, arm: 2, hand: 2, leg: 2, foot: 2,
+                       head: 1, mouth: 1, nose: 1, tongue: 1, neck: 1, chin: 1, cheek: 2};
+const PERSONAS = {He: "img/icons/boy.png", She: "img/icons/girl.png"};
+// Niveles de He / She: pasos 0 He/She, 1 has got / have got, 2 parte del cuerpo
+const NIVELES_PERSONAS = {
+  1: {pasos: [0], nombre: "he / she"},
+  2: {pasos: [2], nombre: "parte del cuerpo"},
+  3: {pasos: [0, 1, 2], nombre: "frase completa"},
+};
 
 const TARJETAS = window.DATOS.tarjetas;
 
@@ -64,6 +76,7 @@ const nombreTipo = tipo => NOMBRES_TIPO[tipo] || capitalizar(tipo);
 
 function plural(nombre) {
   if (SOLO_PLURAL.has(nombre)) return nombre;
+  if (PLURALES_IRREGULARES[nombre]) return PLURALES_IRREGULARES[nombre];
   if (/(s|sh|ch|x|z)$/.test(nombre)) return nombre + "es";
   if (/[^aeiou]y$/.test(nombre)) return nombre.slice(0, -1) + "ies";
   return nombre + "s";
@@ -103,7 +116,7 @@ function cargar(src) {
 const listas = new Map();  // src -> Image ya cargada (tras precargar todo)
 async function precargar() {
   const srcs = TARJETAS.map(t => t.archivo).concat(
-    ["img/icons/hand_up.png", "img/icons/brush.png"]);
+    ["img/icons/hand_up.png", "img/icons/brush.png", ...Object.values(PERSONAS)]);
   await Promise.all(srcs.map(async s => listas.set(s, await cargar(s))));
 }
 
@@ -237,6 +250,45 @@ function componerNumero(n, tarjeta) {
 
 /** "One desk", "Five desks"... */
 const fraseNumero = (n, tarjeta) => `${capitalizar(NUMEROS[n - 1])} ${n === 1 ? tarjeta.nombre : plural(tarjeta.nombre)}`;
+
+/** "a nose", "an eye", "two eyes" */
+const cuantas = (nombre, n) => n === 1 ? (/^[aeiou]/.test(nombre) ? "an " : "a ") + nombre : `${NUMEROS[n - 1]} ${plural(nombre)}`;
+
+/** El niño (He) o la niña (She) a la izquierda y, a la derecha, la parte del cuerpo
+ * (una o dos tarjetitas, una encima de otra). Mismo tamaño que los demostrativos. */
+function componerPersona(persona, tarjeta) {
+  const W = 800, H = 520;
+  const lienzo = crear("canvas");
+  lienzo.width = W;
+  lienzo.height = H;
+  const ctx = lienzo.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, W, H);
+  const figura = listas.get(PERSONAS[persona]);
+  const fh = H * 0.9, fw = figura.width * fh / figura.height;
+  ctx.drawImage(figura, W * 0.27 - fw / 2, (H - fh) / 2, fw, fh);
+  // Separador
+  ctx.save();
+  ctx.strokeStyle = "#d8c3a3";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([14, 10]);
+  ctx.beginPath();
+  ctx.moveTo(W * 0.5, H * 0.08); ctx.lineTo(W * 0.5, H * 0.92);
+  ctx.stroke();
+  ctx.restore();
+  const n = PARTES_CUERPO[tarjeta.nombre];
+  const obj = listas.get(tarjeta.archivo);
+  const celdaH = H * 0.86 / 2;  // siempre el tamaño de dos, para que una sola no salga gigante
+  const esc = Math.min(W * 0.3 / obj.width, celdaH * 0.78 / obj.height);
+  const ow = obj.width * esc, oh = obj.height * esc;
+  const hueco = H * 0.08;
+  let y = (H - (n * oh + (n - 1) * hueco)) / 2;
+  for (let i = 0; i < n; i++) {
+    tarjetita(ctx, obj, W * 0.75 - ow / 2, y, ow, oh);
+    y += oh + hueco;
+  }
+  return lienzo;
+}
 
 /* ---------- Voz ---------- */
 /* El robot habla con audios ya generados (audio/<voz>/*.ogg, voz de Piper con efecto robótico,
@@ -810,6 +862,35 @@ function nuevoNumero(tarjetas) {
   };
 }
 
+/* ---------- Grammar > He / She ---------- */
+
+/** Frases "He has got two eyes" / "She has got a nose": de cada parte del cuerpo, con él y con ella. */
+function frasesPersonas(tarjetas) {
+  return tarjetas.filter(t => PARTES_CUERPO[t.nombre]).flatMap(t => ["He", "She"].map(persona =>
+    ({persona, tarjeta: t, objeto: cuantas(t.nombre, PARTES_CUERPO[t.nombre])})));
+}
+const frasePersona = f => `${f.persona} has got ${f.objeto}`;
+
+/** Ejercicio nuevo de He / She: {opciones, correctas, lienzo}. estado guarda las frases pendientes. */
+function nuevaPersona(tarjetas, estado) {
+  if (!estado.frases || !estado.frases.length) estado.frases = barajar(frasesPersonas(tarjetas));
+  const actual = estado.frases.pop();
+  const {tarjeta} = actual, n = PARTES_CUERPO[tarjeta.nombre];
+  // La otra opción: la misma parte con otro número (an eye / two eyes) o una parte distinta
+  let otro;
+  if (n === 2 && Math.random() < 0.5) otro = cuantas(tarjeta.nombre, 1);
+  else if (n === 1 && Math.random() < 0.3) otro = cuantas(tarjeta.nombre, 2);
+  else {
+    const otra = azar(tarjetas.filter(t => t !== tarjeta && PARTES_CUERPO[t.nombre]));
+    otro = cuantas(otra.nombre, PARTES_CUERPO[otra.nombre]);
+  }
+  return {
+    opciones: [["He", "She"], ["has got", "have got"], barajar([actual.objeto, otro])],
+    correctas: [actual.persona, "has got", actual.objeto],
+    lienzo: componerPersona(actual.persona, tarjeta),
+  };
+}
+
 /** Prueba de Grammar: construir la frase por pasos y comprobarla con el robot.
  * config: {nuevo(tarjetas, estado) -> {opciones, correctas, lienzo}} y, o bien pasos (fijos),
  * o bien niveles + clave (se elige el nivel al entrar y se recuerda con esa clave). */
@@ -1042,6 +1123,13 @@ const vistas = {
     texto: c => fraseNumero(c.n, c.tarjeta),
     proporcion: 1.25, clase: "tarjeta-frase"}),
   numerosPrueba: new VistaFrasePrueba({niveles: NIVELES_NUMEROS, nuevo: nuevoNumero, clave: "nivel_numeros"}),
+  // He / She para estudiar: de cada parte del cuerpo, él y ella seguidos
+  personasEstudio: new VistaVocabulario({
+    preparar: tarjetas => barajar([...tarjetas]).flatMap(t => frasesPersonas([t])),
+    dibujo: f => componerPersona(f.persona, f.tarjeta),
+    texto: frasePersona,
+    proporcion: 1.25, clase: "tarjeta-frase"}),
+  personasPrueba: new VistaFrasePrueba({niveles: NIVELES_PERSONAS, nuevo: nuevaPersona, clave: "nivel_personas"}),
 };
 // Cada apartado de demostrativos: <clave>Estudio y <clave>Prueba
 for (const {clave, demos, pasos} of APARTADOS_DEMOSTRATIVOS) {
@@ -1064,18 +1152,22 @@ document.getElementById("abrir-menu").addEventListener("click", () => abrirMenu(
 fondoMenu.addEventListener("click", () => abrirMenu(false));
 
 function construirMenu() {
-  const tipos = [...new Set(TARJETAS.map(t => t.tipo))].sort((a, b) => {
-    const conocidos = Object.keys(NOMBRES_TIPO);
-    const ia = conocidos.includes(a) ? conocidos.indexOf(a) : 99, ib = conocidos.includes(b) ? conocidos.indexOf(b) : 99;
-    return ia - ib || a.localeCompare(b);
-  });
-  const subsecciones = [[TODOS, "All"], ...tipos.map(t => [t, nombreTipo(t)])];
-  // Lecciones > apartados > secciones. Cada sección tiene dos modos (iconos de la barra): estudiar y prueba
+  // Vocabulary de una lección: "All" (todos sus tipos) y cada tipo que tenga tarjetas
+  const vocabulario = tiposLeccion => {
+    const tipos = tiposLeccion.filter(t => TARJETAS.some(c => c.tipo === t));
+    return [["vocab", tipos, "All"], ...tipos.map(t => ["vocab", [t], nombreTipo(t)])];
+  };
+  // Lecciones > apartados > secciones [vista, tipos de tarjeta, nombre].
+  // Cada sección tiene dos modos (iconos de la barra): estudiar y prueba
   const lecciones = [
-    ["Lesson 1", [
-      ["Grammar", [...APARTADOS_DEMOSTRATIVOS.map(a => [a.clave, null, a.nombre]),
-                   ["numeros", null, "Numbers & plurals"]]],
-      ["Vocabulary", subsecciones.map(([t, n]) => ["vocab", t, n])],
+    ["Unit 1", [
+      ["Grammar", [...APARTADOS_DEMOSTRATIVOS.map(a => [a.clave, ["classroom"], a.nombre]),
+                   ["numeros", ["classroom"], "Numbers & plurals"]]],
+      ["Vocabulary", vocabulario(["classroom", "color", "number"])],
+    ]],
+    ["Unit 2", [
+      ["Grammar", [["personas", ["body"], "He / She"]]],
+      ["Vocabulary", vocabulario(["body"])],
     ]],
   ];
   for (const [leccion, apartados] of lecciones) {
@@ -1086,8 +1178,8 @@ function construirMenu() {
     menu.append(cabecera, contenido);
     for (const [titulo, opciones] of apartados) {
       contenido.append(crear("h3", {}, titulo));
-      for (const [vista, tipo, nombre] of opciones) {
-        const b = crear("button", {onclick: () => abrirSeccion(vista, tipo, `${titulo} · ${nombre}`, b)}, nombre);
+      for (const [vista, tipos, nombre] of opciones) {
+        const b = crear("button", {onclick: () => abrirSeccion(vista, tipos, `${titulo} · ${nombre}`, b)}, nombre);
         contenido.append(b);
       }
     }
@@ -1131,20 +1223,21 @@ const MODOS = {
   ...Object.fromEntries(APARTADOS_DEMOSTRATIVOS.map(({clave}) =>
     [clave, [[clave + "Estudio", SVG_LIBRO, "Estudiar"], [clave + "Prueba", SVG_BANDERA, "Prueba"]]])),
   numeros: [["numerosEstudio", SVG_LIBRO, "Estudiar"], ["numerosPrueba", SVG_BANDERA, "Prueba"]],
+  personas: [["personasEstudio", SVG_LIBRO, "Estudiar"], ["personasPrueba", SVG_BANDERA, "Prueba"]],
 };
 
 const modosBarra = document.getElementById("modos-barra");
 let tarjetasSeccion = [];
 
-function abrirSeccion(vista, tipo, titulo, boton) {
+function abrirSeccion(vista, tipos, titulo, boton) {
   callar();
   vaciarCarga();  // cada sección empieza con el robot limpio
   menu.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b === boton));
   document.getElementById("titulo").textContent = titulo;
-  // Grammar usa los objetos de clase (en números, sin los que solo tienen plural: "one scissors")
-  tarjetasSeccion = APARTADOS_DEMOSTRATIVOS.some(a => a.clave === vista) ? TARJETAS.filter(t => t.tipo === "classroom")
-    : vista === "numeros" ? TARJETAS.filter(t => t.tipo === "classroom" && !SOLO_PLURAL.has(t.nombre))
-    : TARJETAS.filter(t => tipo === TODOS || t.tipo === tipo);
+  // Las tarjetas de los tipos de la sección (en números, sin los que solo tienen plural: "one scissors";
+  // en He / She, solo las partes del cuerpo que tienen frase)
+  tarjetasSeccion = TARJETAS.filter(t => tipos.includes(t.tipo) &&
+    !(vista === "numeros" && SOLO_PLURAL.has(t.nombre)) && !(vista === "personas" && !PARTES_CUERPO[t.nombre]));
   modosBarra.replaceChildren(...MODOS[vista].map(([modo, icono, nombre]) => {
     const b = crear("button", {"data-modo": modo, title: nombre, "aria-label": nombre,
                                onclick: () => ponerVista(modo)});
