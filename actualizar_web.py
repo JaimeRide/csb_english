@@ -5,6 +5,8 @@ Ejecútalo cada vez que añadas o cambies imágenes en tarjetas/:
     python3 actualizar_web.py
 
 - Copia los dibujos de cada subcarpeta (classroom/, ...) a img/<subcarpeta>/.
+  Una tarjeta puede tener varios dibujos: feeling_happy.boy.png y feeling_happy.girl.png
+  son la misma tarjeta ("happy") y la app enseña uno de los dos al azar.
 - Copia los iconos (manos, brocha) a img/icons/ y deja la mano de "this" ya girada.
 - Genera data.js con la lista de tarjetas.
 - Genera la voz del robot (audio/<voz>/*.ogg) para cada palabra y cada frase de los
@@ -170,9 +172,14 @@ def main():
             destino = IMG / carpeta.name / img.name
             destino.parent.mkdir(exist_ok=True)
             shutil.copy2(img, destino)
-            tipo, nombre = img.stem.split("_", 1)
-            tarjetas.append({"tipo": tipo, "nombre": nombre.replace("_", " "),
-                             "archivo": destino.relative_to(WEB).as_posix()})
+            tipo, nombre = img.stem.split(".", 1)[0].split("_", 1)  # lo que va tras el punto es la variante
+            nombre = nombre.replace("_", " ")
+            archivo = destino.relative_to(WEB).as_posix()
+            ya = next((t for t in tarjetas if t["tipo"] == tipo and t["nombre"] == nombre), None)
+            if ya:
+                ya.setdefault("variantes", [ya["archivo"]]).append(archivo)
+            else:
+                tarjetas.append({"tipo": tipo, "nombre": nombre, "archivo": archivo})
 
     for icono in ("hand_up.png", "brush.png", "boy.png", "girl.png"):
         shutil.copy2(TARJETAS / "icons" / icono, IMG / "icons" / icono)

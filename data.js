@@ -1,6 +1,6 @@
 // Generado por actualizar_web.py: no editar a mano
 window.DATOS = {
- "version": "a1b6337f5b",
+ "version": "54b1945ca1",
  "tarjetas": [
   {
    "tipo": "body",
@@ -183,6 +183,60 @@ window.DATOS = {
    "archivo": "img/classroom/color_yellow.png"
   },
   {
+   "tipo": "feeling",
+   "nombre": "angry",
+   "archivo": "img/feelings/feeling_angry.boy.png",
+   "variantes": [
+    "img/feelings/feeling_angry.boy.png",
+    "img/feelings/feeling_angry.girl.png"
+   ]
+  },
+  {
+   "tipo": "feeling",
+   "nombre": "embarrassed",
+   "archivo": "img/feelings/feeling_embarrassed.boy.png",
+   "variantes": [
+    "img/feelings/feeling_embarrassed.boy.png",
+    "img/feelings/feeling_embarrassed.girl.png"
+   ]
+  },
+  {
+   "tipo": "feeling",
+   "nombre": "happy",
+   "archivo": "img/feelings/feeling_happy.boy.png",
+   "variantes": [
+    "img/feelings/feeling_happy.boy.png",
+    "img/feelings/feeling_happy.girl.png"
+   ]
+  },
+  {
+   "tipo": "feeling",
+   "nombre": "sad",
+   "archivo": "img/feelings/feeling_sad.boy.png",
+   "variantes": [
+    "img/feelings/feeling_sad.boy.png",
+    "img/feelings/feeling_sad.girl.png"
+   ]
+  },
+  {
+   "tipo": "feeling",
+   "nombre": "scared",
+   "archivo": "img/feelings/feeling_scared.boy.png",
+   "variantes": [
+    "img/feelings/feeling_scared.boy.png",
+    "img/feelings/feeling_scared.girl.png"
+   ]
+  },
+  {
+   "tipo": "feeling",
+   "nombre": "surprised",
+   "archivo": "img/feelings/feeling_surprised.boy.png",
+   "variantes": [
+    "img/feelings/feeling_surprised.boy.png",
+    "img/feelings/feeling_surprised.girl.png"
+   ]
+  },
+  {
    "tipo": "number",
    "nombre": "eight",
    "archivo": "img/numbers/number_eight.png"
@@ -235,6 +289,7 @@ window.DATOS = {
  ],
  "audios": {
   "alba": [
+   "angry",
    "arm",
    "backpack",
    "black",
@@ -258,6 +313,7 @@ window.DATOS = {
    "eight_pencils",
    "eight_sharpeners",
    "eight_tapes",
+   "embarrassed",
    "eye",
    "five",
    "five_backpacks",
@@ -290,6 +346,7 @@ window.DATOS = {
    "green",
    "grey",
    "hand",
+   "happy",
    "he_has_got_a_chin",
    "he_has_got_a_head",
    "he_has_got_a_mouth",
@@ -384,6 +441,8 @@ window.DATOS = {
    "pencil_case",
    "pink",
    "red",
+   "sad",
+   "scared",
    "scissors",
    "seven",
    "seven_backpacks",
@@ -430,6 +489,7 @@ window.DATOS = {
    "six_pencils",
    "six_sharpeners",
    "six_tapes",
+   "surprised",
    "tape",
    "ten",
    "ten_backpacks",
@@ -538,6 +598,7 @@ window.DATOS = {
    "yellow"
   ],
   "alan": [
+   "angry",
    "arm",
    "backpack",
    "black",
@@ -561,6 +622,7 @@ window.DATOS = {
    "eight_pencils",
    "eight_sharpeners",
    "eight_tapes",
+   "embarrassed",
    "eye",
    "five",
    "five_backpacks",
@@ -593,6 +655,7 @@ window.DATOS = {
    "green",
    "grey",
    "hand",
+   "happy",
    "he_has_got_a_chin",
    "he_has_got_a_head",
    "he_has_got_a_mouth",
@@ -687,6 +750,8 @@ window.DATOS = {
    "pencil_case",
    "pink",
    "red",
+   "sad",
+   "scared",
    "scissors",
    "seven",
    "seven_backpacks",
@@ -733,6 +798,7 @@ window.DATOS = {
    "six_pencils",
    "six_sharpeners",
    "six_tapes",
+   "surprised",
    "tape",
    "ten",
    "ten_backpacks",

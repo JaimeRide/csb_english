@@ -10,7 +10,7 @@
 const EJERCICIOS_DESCANSO = 20;  // ejercicios hasta que el robot se sobrecarga y pide descanso
 // Nombre y orden de los tipos conocidos; los demás van al final tal cual
 const NOMBRES_TIPO = {color: "Colours", classroom: "Classroom", animal: "Animals",
-                      number: "Numbers", body: "Body", action: "Actions", food: "Food"};
+                      number: "Numbers", body: "Body", feeling: "Feelings", action: "Actions", food: "Food"};
 const SOLO_PLURAL = new Set(["scissors"]);  // nombres sin singular
 const PLURALES_IRREGULARES = {foot: "feet", tooth: "teeth"};  // igual que en tarjetas.py
 // Demostrativos: [palabra, verbo, plural, cerca]
@@ -122,10 +122,14 @@ function cargar(src) {
 }
 const listas = new Map();  // src -> Image ya cargada (tras precargar todo)
 async function precargar() {
-  const srcs = TARJETAS.map(t => t.archivo).concat(
+  const srcs = TARJETAS.flatMap(t => t.variantes || [t.archivo]).concat(
     ["img/icons/hand_up.png", "img/icons/brush.png", "img/icons/boy.png", "img/icons/girl.png"]);
   await Promise.all(srcs.map(async s => listas.set(s, await cargar(s))));
 }
+
+/** Las tarjetas con varios dibujos (el niño y la niña de Feelings) enseñan uno al azar:
+ * se elige al barajar, para que no cambie mientras está en pantalla. */
+const conVariante = t => t.variantes ? {...t, archivo: azar(t.variantes)} : t;
 
 /** Dibujo de una tarjeta. Los colores llevan una brocha abajo a la izquierda como pista. */
 function dibujoTarjeta(tarjeta) {
@@ -596,7 +600,7 @@ function arrastre(zona, movil, acciones) {
  * opciones: preparar(tarjetas) -> mazo, dibujo(carta), texto(carta), proporcion de la tarjeta
  * y clase extra para la tarjeta. */
 class VistaVocabulario {
-  constructor({preparar = t => barajar([...t]), dibujo = dibujoTarjeta, texto = c => c.nombre,
+  constructor({preparar = t => barajar(t.map(conVariante)), dibujo = dibujoTarjeta, texto = c => c.nombre,
                proporcion = 0.72, clase = ""} = {}) {
     Object.assign(this, {preparar, dibujar: dibujo, textoDe: texto, proporcion});
     this.modo = "entrenamiento";
@@ -741,7 +745,8 @@ class VistaListening {
     if (!this.pendientes.length) this.pendientes = barajar([...this.tarjetas]);  // cada palabra, una vez
     this.objetivo = this.pendientes.pop();
     const otras = barajar(this.tarjetas.filter(t => t.nombre !== this.objetivo.nombre));
-    this.eleccion = barajar(otras.slice(0, 2).concat([this.objetivo]));
+    this.eleccion = barajar(otras.slice(0, 2).concat([this.objetivo])).map(conVariante);
+    this.objetivo = this.eleccion.find(t => t.nombre === this.objetivo.nombre);
     this.elegida = null;
     this.escuchada = false;  // no se puede elegir hasta que el robot termine de decir la palabra
     this.ronda++;
@@ -1200,7 +1205,7 @@ function construirMenu() {
     {nombre: "Unit 1", tipos: ["classroom", "color", "number"],
      grammar: [...APARTADOS_DEMOSTRATIVOS.map(a => [a.clave, ["classroom"], a.nombre]),
                ["numeros", ["classroom"], "Numbers & plurals"]]},
-    {nombre: "Unit 2", tipos: ["body"],
+    {nombre: "Unit 2", tipos: ["body", "feeling"],
      grammar: APARTADOS_CUERPO.map(a => [a.clave, ["body"], a.nombre])},
   ];
   const conTarjetas = tipos => tipos.filter(t => TARJETAS.some(c => c.tipo === t));
