@@ -784,6 +784,13 @@ class VistaVocabulario {
 
 /* ---------- Listening ---------- */
 
+/** Marcador de las pruebas: aciertos y hechas; en el juego, por qué intento va de los 10 de la etapa. */
+function textoMarcador(vista, respondida) {
+  if (!vista.juego) return `Aciertos: ${vista.aciertos} / ${vista.hechas}`;
+  const intento = Math.min(vista.hechas + (respondida ? 0 : 1), vista.juego.intentos);
+  return `${intento} / ${vista.juego.intentos} · ✓ ${vista.aciertos}`;
+}
+
 class VistaListening {
   constructor() {
     this.aciertos = this.hechas = 0;
@@ -811,6 +818,8 @@ class VistaListening {
   }
 
   siguiente() {
+    // En el modo juego, cada etapa tiene un número fijo de intentos
+    if (this.juego && this.hechas >= this.juego.intentos) return this.juego.alAcabar(this.aciertos);
     if (!this.pendientes.length) this.pendientes = barajar([...this.tarjetas]);  // cada palabra, una vez
     this.objetivo = this.pendientes.pop();
     const otras = barajar(this.tarjetas.filter(t => t.nombre !== this.objetivo.nombre));
@@ -843,7 +852,7 @@ class VistaListening {
 
   mostrar() {
     const respondida = Boolean(this.elegida);
-    this.marcador.textContent = `Aciertos: ${this.aciertos} / ${this.hechas}`;
+    this.marcador.textContent = textoMarcador(this, respondida);
     this.solucion.textContent = respondida ? this.objetivo.nombre.toUpperCase() : "";
     this.siguienteBtn.disabled = !respondida;
     this.opciones.replaceChildren(...this.eleccion.map((t, i) => {
@@ -1188,15 +1197,13 @@ class VistaFrasePrueba {
         return b;
       }));
     });
-    const respuesta = this.elegido.map(e => e || "___").join(" ") + (this.config.punto === false ? "" : ".");
+    const respuesta = this.elegido.map(e => e || "___").join(" ") + ".";
     this.frase.replaceChildren(...(this.pregunta ? [crear("div", {class: "pregunta"}, this.pregunta)] : []),
                                crear("div", {}, respuesta));
     this.siguienteBtn.disabled = !this.corregida;
     this.robot.activo = this.elegido.every(Boolean);
     this.arrastre.actualizar();
-    this.marcador.textContent = this.juego
-      ? `${Math.min(this.hechas + (this.corregida ? 0 : 1), this.juego.intentos)} / ${this.juego.intentos} · ✓ ${this.aciertos}`
-      : `Aciertos: ${this.aciertos} / ${this.hechas}`;
+    this.marcador.textContent = textoMarcador(this, this.corregida);
   }
 
   redimensionar() {
@@ -1499,34 +1506,13 @@ function ponerVista(vista) {
 
 const INTENTOS_ETAPA = 10;  // ejercicios de cada etapa del mapa
 
-/** Vocabulary en el juego: el dibujo y cuatro palabras para elegir la suya. */
-function componerPalabra(tarjeta) {
-  const [W, H] = [800, 520];
-  const lienzo = crear("canvas");
-  lienzo.width = W;
-  lienzo.height = H;
-  const ctx = lienzo.getContext("2d");
-  const img = tarjeta.tipo === "color" ? dibujoTarjeta(tarjeta) : listas.get(tarjeta.archivo);
-  const escala = Math.min((W - 40) / img.width, (H - 40) / img.height);
-  const [w, h] = [img.width * escala, img.height * escala];
-  ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
-  return lienzo;
-}
-
-function nuevaPalabra(tarjetas, estado) {
-  if (!estado.mazo || !estado.mazo.length) estado.mazo = barajar(tarjetas.map(conVariante));
-  const t = estado.mazo.pop();
-  const otras = barajar(tarjetas.filter(o => o.nombre !== t.nombre)).slice(0, 3).map(o => o.nombre);
-  return {opciones: [barajar([t.nombre, ...otras])], correctas: [t.nombre], lienzo: componerPalabra(t)};
-}
-
-/** Etapas del mapa de una unidad: primero el vocabulario de cada tipo y luego cada apartado de Grammar.
- * {clave, nombre, tarjetas, config de la prueba (siempre con pasos fijos, sin elegir nivel)} */
+/** Etapas del mapa de una unidad: primero el vocabulario de cada tipo (la prueba de listening)
+ * y luego cada apartado de Grammar.
+ * {clave, nombre, tarjetas, config de la prueba de Grammar (siempre con pasos fijos, sin elegir nivel)} */
 function etapasDe(unidad) {
   return [
     ...conTarjetas(unidad.tipos).map(tipo => ({
-      clave: "vocab_" + tipo, nombre: `Words: ${nombreTipo(tipo)}`, tarjetas: tarjetasDe("vocab", [tipo]),
-      config: {pasos: [0], nuevo: nuevaPalabra, punto: false}})),  // una palabra: sin punto
+      clave: "vocab_" + tipo, nombre: `Words: ${nombreTipo(tipo)}`, tarjetas: tarjetasDe("vocab", [tipo])})),
     ...unidad.grammar.map(([vista, tipos, nombre]) => {
       const config = vistas[vista + "Prueba"].config;
       return {clave: vista, nombre, tarjetas: tarjetasDe(vista, tipos),
@@ -1639,7 +1625,9 @@ function jugarEtapa(i) {
   const {unidad, etapas} = juego;
   const etapa = etapas[i];
   const clave = claveJuego(unidad, etapa.clave);
-  if (!juego.pruebas.has(clave)) juego.pruebas.set(clave, new VistaFrasePrueba(etapa.config));
+  if (!juego.pruebas.has(clave)) {
+    juego.pruebas.set(clave, etapa.config ? new VistaFrasePrueba(etapa.config) : new VistaListening());
+  }
   const prueba = juego.pruebas.get(clave);
   prueba.juego = {intentos: INTENTOS_ETAPA, alAcabar: aciertos => acabarEtapa(i, aciertos)};
   guardarJuego(claveJuego(unidad, "ultima"), i);
