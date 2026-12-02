@@ -34,6 +34,8 @@ VOCES = {"alba": "en_GB-alba-medium.onnx", "alan": "en_GB-alan-medium.onnx"}
 # Ajustes del efecto robótico (si se cambian, se regeneran todos los audios)
 AJUSTES_VOZ = {"velocidad": 1.1, "mezcla": 0.35, "anillo_hz": 55.0, "eco_ms": 9.0, "eco": 0.3}
 SALUDO = "Hello!"  # lo dice el robot elegido en el selector
+# Al acabar una etapa del modo juego, según las estrellas (igual que en app.js)
+FIN_ETAPA = {"Excellent!", "Well done!", "Try again!"}
 # Grammar > Numbers & plurals: "One desk", "Five desks"... (igual que en app.js)
 NUMEROS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 # Grammar de la Unit 2: cuántos tiene una persona de cada parte del cuerpo (igual que en app.js)
@@ -88,7 +90,7 @@ def clave_audio(texto):
 def textos_a_decir(tarjetas):
     """Todo lo que puede decir el robot: cada palabra, cada frase de los demostrativos,
     cada "número + objeto" de Numbers & plurals y cada frase de la Unit 2."""
-    textos = {t["nombre"] for t in tarjetas} | {SALUDO}
+    textos = {t["nombre"] for t in tarjetas} | {SALUDO} | FIN_ETAPA
     for t in tarjetas:
         # Unit 2: "He has got two eyes", "They have got four eyes" y, en How many?,
         # "How many eyes has he got? He has got two eyes" (igual que frasesCuerpo en app.js)

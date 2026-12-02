@@ -1,6 +1,6 @@
 // Generado por actualizar_web.py: no editar a mano
 window.DATOS = {
- "version": "770dc4a8ac",
+ "version": "95dfac0a02",
  "tarjetas": [
   {
    "tipo": "body",
@@ -348,6 +348,7 @@ window.DATOS = {
    "eight_tapes",
    "elbow",
    "embarrassed",
+   "excellent",
    "eye",
    "finger",
    "five",
@@ -855,6 +856,7 @@ window.DATOS = {
    "tired",
    "tongue",
    "tooth",
+   "try_again",
    "two",
    "two_backpacks",
    "two_chairs",
@@ -868,6 +870,7 @@ window.DATOS = {
    "two_pencils",
    "two_sharpeners",
    "two_tapes",
+   "well_done",
    "white",
    "yellow",
    "you_are_angry",
@@ -948,6 +951,7 @@ window.DATOS = {
    "eight_tapes",
    "elbow",
    "embarrassed",
+   "excellent",
    "eye",
    "finger",
    "five",
@@ -1455,6 +1459,7 @@ window.DATOS = {
    "tired",
    "tongue",
    "tooth",
+   "try_again",
    "two",
    "two_backpacks",
    "two_chairs",
@@ -1468,6 +1473,7 @@ window.DATOS = {
    "two_pencils",
    "two_sharpeners",
    "two_tapes",
+   "well_done",
    "white",
    "yellow",
    "you_are_angry",

@@ -441,6 +441,68 @@ button {
 .elegir-robot svg { width: min(160px, 32vw); }
 .modal .boton { background: var(--amarillo); font-size: 22px; font-weight: 700; padding: 8px 28px; }
 
+/* ---------- Game: mapa de la unidad ---------- */
+
+.vista.mapa { display: block; overflow-y: auto; padding: 0; background: #cfe6b4; }
+.camino { position: relative; width: min(560px, 100%); margin: 0 auto; }
+.sendero { position: absolute; left: 0; top: 0; width: 100%; }
+.etapa {
+  position: absolute;
+  transform: translate(-50%, -34px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 130px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.etapa .numero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  border: 5px solid #8a7a5c;
+  border-radius: 50%;
+  background: white;
+  font-size: 30px;
+  font-weight: 700;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
+}
+.etapa.hecha .numero { background: var(--verde); border-color: var(--verde-borde); }
+.etapa.aqui .numero { background: var(--amarillo); border-color: #e0a800; }
+.etapa:hover .numero { transform: scale(1.06); }
+.etapa .estrellas { font-size: 20px; color: #f2b600; letter-spacing: 2px; text-shadow: 0 1px 0 #8a6d00; }
+.etapa .nombre {
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.8);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.robot-mapa { position: absolute; left: -12px; top: -16px; width: 52px; }
+.robot-mapa svg { width: 100%; height: auto; display: block; }
+.trofeo {
+  position: absolute;
+  transform: translate(-50%, -40px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-weight: 700;
+  font-size: 18px;
+}
+.trofeo .copa { font-size: 64px; line-height: 1; filter: grayscale(1) opacity(0.6); }
+.trofeo.ganado .copa { filter: none; }
+.fin-etapa .uf { color: var(--verde-borde); }
+.estrellas-fin { display: flex; gap: 6px; font-size: 64px; line-height: 1; color: #d8d0c4; }
+.estrellas-fin .llena { color: #f2b600; text-shadow: 0 2px 0 #8a6d00; }
+.fin-etapa .record { color: #d93a2b; font-weight: 700; }
+.botones-fin { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.modal .boton.secundario { background: #eee; font-weight: 400; }
+
 /* ---------- Arrastrar con el dedo (pantallas táctiles) ---------- */
 
 .arrastrable { position: relative; touch-action: pan-y; }

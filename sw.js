@@ -1,5 +1,5 @@
 // Generado por actualizar_web.py: no editar a mano
-const CACHE = "ingles-770dc4a8ac";
+const CACHE = "ingles-95dfac0a02";
 const ARCHIVOS = [
  "./",
  "index.html",
@@ -106,6 +106,7 @@ const ARCHIVOS = [
  "audio/alba/eight_tapes.ogg",
  "audio/alba/elbow.ogg",
  "audio/alba/embarrassed.ogg",
+ "audio/alba/excellent.ogg",
  "audio/alba/eye.ogg",
  "audio/alba/finger.ogg",
  "audio/alba/five.ogg",
@@ -613,6 +614,7 @@ const ARCHIVOS = [
  "audio/alba/tired.ogg",
  "audio/alba/tongue.ogg",
  "audio/alba/tooth.ogg",
+ "audio/alba/try_again.ogg",
  "audio/alba/two.ogg",
  "audio/alba/two_backpacks.ogg",
  "audio/alba/two_chairs.ogg",
@@ -626,6 +628,7 @@ const ARCHIVOS = [
  "audio/alba/two_pencils.ogg",
  "audio/alba/two_sharpeners.ogg",
  "audio/alba/two_tapes.ogg",
+ "audio/alba/well_done.ogg",
  "audio/alba/white.ogg",
  "audio/alba/yellow.ogg",
  "audio/alba/you_are_angry.ogg",
@@ -704,6 +707,7 @@ const ARCHIVOS = [
  "audio/alan/eight_tapes.ogg",
  "audio/alan/elbow.ogg",
  "audio/alan/embarrassed.ogg",
+ "audio/alan/excellent.ogg",
  "audio/alan/eye.ogg",
  "audio/alan/finger.ogg",
  "audio/alan/five.ogg",
@@ -1211,6 +1215,7 @@ const ARCHIVOS = [
  "audio/alan/tired.ogg",
  "audio/alan/tongue.ogg",
  "audio/alan/tooth.ogg",
+ "audio/alan/try_again.ogg",
  "audio/alan/two.ogg",
  "audio/alan/two_backpacks.ogg",
  "audio/alan/two_chairs.ogg",
@@ -1224,6 +1229,7 @@ const ARCHIVOS = [
  "audio/alan/two_pencils.ogg",
  "audio/alan/two_sharpeners.ogg",
  "audio/alan/two_tapes.ogg",
+ "audio/alan/well_done.ogg",
  "audio/alan/white.ogg",
  "audio/alan/yellow.ogg",
  "audio/alan/you_are_angry.ogg",

@@ -8,6 +8,7 @@
  */
 
 const EJERCICIOS_DESCANSO = 20;  // ejercicios hasta que el robot se sobrecarga y pide descanso
+const EJERCICIOS_DESCANSO_JUEGO = 30;  // en el modo juego (Game), algo más: 3 etapas de 10
 // Nombre y orden de los tipos conocidos; los demás van al final tal cual
 const NOMBRES_TIPO = {color: "Colours", classroom: "Classroom", animal: "Animals",
                       number: "Numbers", body: "Body", feeling: "Feelings", action: "Actions", food: "Food"};
@@ -519,13 +520,13 @@ const SVG_ALTAVOZ = `<svg viewBox="0 0 100 100" aria-hidden="true">
         stroke-width="7" stroke-linecap="round"/></svg>`;
 
 /** Contador de ejercicios compartido por todos los robots; se vacía al cambiar de sección. */
-const carga = {hechos: 0, robots: new Set(), alSobrecargar: null};
+const carga = {hechos: 0, limite: EJERCICIOS_DESCANSO, robots: new Set(), alSobrecargar: null};
 
 function ejercicioHecho() {
-  if (carga.hechos >= EJERCICIOS_DESCANSO) return;  // ya está lleno; esperando al descanso
+  if (carga.hechos >= carga.limite) return;  // ya está lleno; esperando al descanso
   carga.hechos++;
   carga.robots.forEach(r => r.pintar());
-  if (carga.hechos >= EJERCICIOS_DESCANSO && carga.alSobrecargar) carga.alSobrecargar();
+  if (carga.hechos >= carga.limite && carga.alSobrecargar) carga.alSobrecargar();
 }
 
 function vaciarCarga() {
@@ -552,7 +553,7 @@ class Robot {
     // al acertar o fallar se queda con la boca abierta; si habla, la mueve
     const boca = this.hablando ? this.boca : this.animo === "feliz" || this.animo === "triste";
     this.el.innerHTML = svgRobot({animo: this.animo, boca,
-                                  carga: carga.hechos / EJERCICIOS_DESCANSO}) + SVG_ALTAVOZ;
+                                  carga: carga.hechos / carga.limite}) + SVG_ALTAVOZ;
     this.el.classList.toggle("hablando", this.hablando);
   }
 
@@ -1143,6 +1144,8 @@ class VistaFrasePrueba {
   }
 
   siguiente() {
+    // En el modo juego, cada etapa tiene un número fijo de intentos
+    if (this.juego && this.hechas >= this.juego.intentos) return this.juego.alAcabar(this.aciertos);
     this.pregunta = null;  // solo algunos ejercicios traen pregunta (How many?)
     Object.assign(this, this.config.nuevo(this.tarjetas, this.estado));
     this.corregida = false;
@@ -1185,13 +1188,15 @@ class VistaFrasePrueba {
         return b;
       }));
     });
-    const respuesta = this.elegido.map(e => e || "___").join(" ") + ".";
+    const respuesta = this.elegido.map(e => e || "___").join(" ") + (this.config.punto === false ? "" : ".");
     this.frase.replaceChildren(...(this.pregunta ? [crear("div", {class: "pregunta"}, this.pregunta)] : []),
                                crear("div", {}, respuesta));
     this.siguienteBtn.disabled = !this.corregida;
     this.robot.activo = this.elegido.every(Boolean);
     this.arrastre.actualizar();
-    this.marcador.textContent = `Aciertos: ${this.aciertos} / ${this.hechas}`;
+    this.marcador.textContent = this.juego
+      ? `${Math.min(this.hechas + (this.corregida ? 0 : 1), this.juego.intentos)} / ${this.juego.intentos} · ✓ ${this.aciertos}`
+      : `Aciertos: ${this.aciertos} / ${this.hechas}`;
   }
 
   redimensionar() {
@@ -1227,7 +1232,7 @@ function mostrarDescanso() {
   caja.innerHTML = svgRobot({animo: "sobrecargado", carga: 1});
   caja.append(
     crear("div", {class: "uf"}, "¡Uf, qué calor!"),
-    crear("p", {}, `¡Has hecho ${EJERCICIOS_DESCANSO} ejercicios!`),
+    crear("p", {}, `¡Has hecho ${carga.limite} ejercicios!`),
     crear("p", {}, "Necesito un descanso"),
     crear("button", {class: "boton", onclick: cerrar}, "¡Vale!"));
   const fondo = crear("div", {class: "modal-fondo"}, caja);
@@ -1366,19 +1371,22 @@ function abrirMenu(abierto) {
 document.getElementById("abrir-menu").addEventListener("click", () => abrirMenu(!menu.classList.contains("abierto")));
 fondoMenu.addEventListener("click", () => abrirMenu(false));
 
+// Unidades: qué secciones de Grammar tienen y qué tipos de tarjetas van en su Vocabulary
+// (en el menú y, en este orden, en el mapa del modo juego)
+const UNIDADES = [
+  {nombre: "Unit 1", tipos: ["classroom", "color", "number"],
+   grammar: [...APARTADOS_DEMOSTRATIVOS.map(a => [a.clave, ["classroom"], a.nombre]),
+             ["numeros", ["classroom"], "Numbers & plurals"]]},
+  {nombre: "Unit 2", tipos: ["body", "feeling"],
+   grammar: [...APARTADOS_CUERPO.map(a => [a.clave, ["body"], a.nombre]),
+             ...APARTADOS_SER.map(a => [a.clave, ["feeling"], a.nombre]),
+             ["tener", ["classroom", "body"], "Has got / hasn't got"],
+             ["serNo", ["feeling"], "Is / isn't"]]},
+];
+const conTarjetas = tipos => tipos.filter(t => TARJETAS.some(c => c.tipo === t));
+
 function construirMenu() {
-  // Unidades: qué secciones de Grammar tienen y qué tipos de tarjetas van en su Vocabulary
-  const unidades = [
-    {nombre: "Unit 1", tipos: ["classroom", "color", "number"],
-     grammar: [...APARTADOS_DEMOSTRATIVOS.map(a => [a.clave, ["classroom"], a.nombre]),
-               ["numeros", ["classroom"], "Numbers & plurals"]]},
-    {nombre: "Unit 2", tipos: ["body", "feeling"],
-     grammar: [...APARTADOS_CUERPO.map(a => [a.clave, ["body"], a.nombre]),
-               ...APARTADOS_SER.map(a => [a.clave, ["feeling"], a.nombre]),
-               ["tener", ["classroom", "body"], "Has got / hasn't got"],
-               ["serNo", ["feeling"], "Is / isn't"]]},
-  ];
-  const conTarjetas = tipos => tipos.filter(t => TARJETAS.some(c => c.tipo === t));
+  const unidades = UNIDADES;
   // Apartados (Grammar, Vocabulary) > unidades > secciones [vista, tipos de tarjeta, nombre, título].
   // Cada sección tiene dos modos (iconos de la barra): estudiar y prueba
   const apartados = [
@@ -1394,6 +1402,12 @@ function construirMenu() {
     const b = crear("button", {class: clase, onclick: () => abrirSeccion(vista, tipos, titulo, b)}, nombre);
     return b;
   };
+  // Game: un mapa por unidad que recorre todas sus secciones
+  const juegos = plegable(menu, "Game", "leccion");
+  for (const unidad of unidades) {
+    const b = crear("button", {class: "general", onclick: () => entrarJuego(unidad, b)}, `▶ ${unidad.nombre}`);
+    juegos.append(b);
+  }
   // Apartados y unidades se pliegan y despliegan tocando su nombre; al abrir la app, todo plegado
   for (const [apartado, generales, porUnidad] of apartados) {
     const contenido = plegable(menu, apartado, "leccion");
@@ -1447,16 +1461,21 @@ const MODOS = {
 const modosBarra = document.getElementById("modos-barra");
 let tarjetasSeccion = [];
 
+/** Las tarjetas de los tipos de la sección (en números, sin los que solo tienen plural: "one scissors";
+ * en la Unit 2, solo las partes del cuerpo que tienen frase) */
+function tarjetasDe(vista, tipos) {
+  const cuerpo = APARTADOS_CUERPO.some(a => a.clave === vista);
+  return TARJETAS.filter(t => tipos.includes(t.tipo) &&
+    !(vista === "numeros" && SOLO_PLURAL.has(t.nombre)) && !(cuerpo && !PARTES_CUERPO[t.nombre]));
+}
+
 function abrirSeccion(vista, tipos, titulo, boton) {
   callar();
+  carga.limite = EJERCICIOS_DESCANSO;
   vaciarCarga();  // cada sección empieza con el robot limpio
   menu.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b === boton));
   document.getElementById("titulo").textContent = titulo;
-  // Las tarjetas de los tipos de la sección (en números, sin los que solo tienen plural: "one scissors";
-  // en la Unit 2, solo las partes del cuerpo que tienen frase)
-  const cuerpo = APARTADOS_CUERPO.some(a => a.clave === vista);
-  tarjetasSeccion = TARJETAS.filter(t => tipos.includes(t.tipo) &&
-    !(vista === "numeros" && SOLO_PLURAL.has(t.nombre)) && !(cuerpo && !PARTES_CUERPO[t.nombre]));
+  tarjetasSeccion = tarjetasDe(vista, tipos);
   modosBarra.replaceChildren(...MODOS[vista].map(([modo, icono, nombre]) => {
     const b = crear("button", {"data-modo": modo, title: nombre, "aria-label": nombre,
                                onclick: () => ponerVista(modo)});
@@ -1474,6 +1493,198 @@ function ponerVista(vista) {
   modosBarra.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b.dataset.modo === vista));
   document.getElementById("centro").replaceChildren(vistaActual.el);
   vistaActual.entrar(tarjetasSeccion);  // la prueba de Grammar pide antes el nivel
+}
+
+/* ---------- Game: mapa de cada unidad ---------- */
+
+const INTENTOS_ETAPA = 10;  // ejercicios de cada etapa del mapa
+
+/** Vocabulary en el juego: el dibujo y cuatro palabras para elegir la suya. */
+function componerPalabra(tarjeta) {
+  const [W, H] = [800, 520];
+  const lienzo = crear("canvas");
+  lienzo.width = W;
+  lienzo.height = H;
+  const ctx = lienzo.getContext("2d");
+  const img = tarjeta.tipo === "color" ? dibujoTarjeta(tarjeta) : listas.get(tarjeta.archivo);
+  const escala = Math.min((W - 40) / img.width, (H - 40) / img.height);
+  const [w, h] = [img.width * escala, img.height * escala];
+  ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+  return lienzo;
+}
+
+function nuevaPalabra(tarjetas, estado) {
+  if (!estado.mazo || !estado.mazo.length) estado.mazo = barajar(tarjetas.map(conVariante));
+  const t = estado.mazo.pop();
+  const otras = barajar(tarjetas.filter(o => o.nombre !== t.nombre)).slice(0, 3).map(o => o.nombre);
+  return {opciones: [barajar([t.nombre, ...otras])], correctas: [t.nombre], lienzo: componerPalabra(t)};
+}
+
+/** Etapas del mapa de una unidad: primero el vocabulario de cada tipo y luego cada apartado de Grammar.
+ * {clave, nombre, tarjetas, config de la prueba (siempre con pasos fijos, sin elegir nivel)} */
+function etapasDe(unidad) {
+  return [
+    ...conTarjetas(unidad.tipos).map(tipo => ({
+      clave: "vocab_" + tipo, nombre: `Words: ${nombreTipo(tipo)}`, tarjetas: tarjetasDe("vocab", [tipo]),
+      config: {pasos: [0], nuevo: nuevaPalabra, punto: false}})),  // una palabra: sin punto
+    ...unidad.grammar.map(([vista, tipos, nombre]) => {
+      const config = vistas[vista + "Prueba"].config;
+      return {clave: vista, nombre, tarjetas: tarjetasDe(vista, tipos),
+              config: {nuevo: config.nuevo, pasos: config.pasos || [0, 1]}};  // Numbers: frase completa
+    }),
+  ];
+}
+
+const estrellasDe = aciertos => aciertos >= 9 ? 3 : aciertos >= 7 ? 2 : aciertos >= 5 ? 1 : 0;
+const claveJuego = (unidad, clave) => `juego:${unidad.nombre}:${clave}`;
+function leerJuego(clave, defecto) {
+  try { return localStorage.getItem(clave) ?? defecto; } catch { return defecto; }
+}
+function guardarJuego(clave, valor) {
+  try { localStorage.setItem(clave, valor); } catch { /* sin almacenamiento: no pasa nada */ }
+}
+const estrellasGuardadas = (unidad, etapa) => Number(leerJuego(claveJuego(unidad, etapa.clave), 0));
+
+const SVG_MAPA = `<svg viewBox="0 0 100 100" aria-hidden="true">
+  <path d="M10 22 L36 12 L64 22 L90 12 L90 78 L64 88 L36 78 L10 88 Z" fill="#f6e3a8" stroke="#282828" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M36 12 V78 M64 22 V88" stroke="#282828" stroke-width="4"/>
+  <path d="M18 66 C30 58 40 70 50 56 S70 40 80 34" stroke="#d93a2b" stroke-width="5" stroke-dasharray="7 6" fill="none" stroke-linecap="round"/>
+  <circle cx="80" cy="34" r="6" fill="#d93a2b"/></svg>`;
+
+const juego = {unidad: null, etapas: [], pruebas: new Map()};
+
+/** El mapa: un camino que baja serpenteando con una parada por etapa y el trofeo al final.
+ * Todas las etapas se pueden jugar; el robot espera en la última jugada (o en la primera sin estrellas). */
+class VistaMapa {
+  constructor() {
+    this.robot = {pulsar() {}};  // el teclado (L) no hace nada aquí
+    this.camino = crear("div", {class: "camino"});
+    this.el = crear("section", {class: "vista mapa"}, this.camino);
+  }
+
+  entrar() {
+    const {unidad, etapas} = juego;
+    const paso = 120, arriba = 70;
+    const alto = arriba + etapas.length * paso + 90;
+    const puntos = [...etapas, null].map((_, i) => [50 + 24 * Math.sin(i * Math.PI / 2), arriba + i * paso]);
+    const trazo = puntos.map(([x, y], i) => i === 0 ? `M${x} ${y}` :
+      `C${puntos[i - 1][0]} ${puntos[i - 1][1] + paso / 2} ${x} ${y - paso / 2} ${x} ${y}`).join(" ");
+    const svg = `<svg class="sendero" viewBox="0 0 100 ${alto}" preserveAspectRatio="none" style="height:${alto}px">
+      <path d="${trazo}" fill="none" stroke="#e9d3a6" stroke-width="26" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      <path d="${trazo}" fill="none" stroke="#fff6e0" stroke-width="4" stroke-dasharray="10 12" vector-effect="non-scaling-stroke"/></svg>`;
+    this.camino.style.height = alto + "px";
+    this.camino.innerHTML = svg;
+
+    const estrellas = etapas.map(e => estrellasGuardadas(unidad, e));
+    const ultima = Number(leerJuego(claveJuego(unidad, "ultima"), -1));
+    const aqui = ultima >= 0 && ultima < etapas.length ? ultima : Math.max(0, estrellas.findIndex(n => n === 0));
+    let actual = null;
+    etapas.forEach((etapa, i) => {
+      const [x, y] = puntos[i];
+      const n = estrellas[i];
+      const boton = crear("button", {class: "etapa" + (n > 0 ? " hecha" : "") + (i === aqui ? " aqui" : ""),
+                                     onclick: () => jugarEtapa(i)},
+        crear("span", {class: "numero"}, String(i + 1)),
+        crear("span", {class: "estrellas"}, "★".repeat(n) + "☆".repeat(3 - n)),
+        crear("span", {class: "nombre"}, etapa.nombre));
+      boton.style.left = x + "%";
+      boton.style.top = y + "px";
+      if (i === aqui) {
+        const robot = crear("span", {class: "robot-mapa"});
+        robot.innerHTML = svgRobot({adorno: (ROBOTS.find(r => r.voz === voz.robot) || ROBOTS[0]).adorno});
+        boton.append(robot);
+        actual = boton;
+      }
+      this.camino.append(boton);
+    });
+    // Al final, el trofeo con todas las estrellas conseguidas
+    const total = estrellas.reduce((a, b) => a + b, 0);
+    const [x, y] = puntos[etapas.length];
+    const trofeo = crear("div", {class: "trofeo" + (estrellas.every(n => n > 0) ? " ganado" : "")},
+      crear("span", {class: "copa"}, "🏆"), crear("span", {}, `★ ${total} / ${etapas.length * 3}`));
+    trofeo.style.left = x + "%";
+    trofeo.style.top = y + "px";
+    this.camino.append(trofeo);
+    if (actual) requestAnimationFrame(() => actual.scrollIntoView({block: "center"}));
+  }
+
+  tecla() { return false; }
+}
+const mapa = new VistaMapa();
+
+/** Empieza el juego de una unidad desde el menú: el robot, vacío y con más aguante (30). */
+function entrarJuego(unidad, boton) {
+  callar();
+  carga.limite = EJERCICIOS_DESCANSO_JUEGO;
+  vaciarCarga();
+  menu.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b === boton));
+  juego.unidad = unidad;
+  juego.etapas = etapasDe(unidad);
+  mostrarMapa();
+  abrirMenu(false);
+}
+
+function mostrarMapa() {
+  callar();
+  document.getElementById("titulo").textContent = `Game · ${juego.unidad.nombre}`;
+  modosBarra.replaceChildren();
+  vistaActual = mapa;
+  document.getElementById("centro").replaceChildren(mapa.el);
+  mapa.entrar();
+}
+
+/** Juega una etapa: 10 ejercicios de su prueba y, al acabar, las estrellas. */
+function jugarEtapa(i) {
+  callar();
+  const {unidad, etapas} = juego;
+  const etapa = etapas[i];
+  const clave = claveJuego(unidad, etapa.clave);
+  if (!juego.pruebas.has(clave)) juego.pruebas.set(clave, new VistaFrasePrueba(etapa.config));
+  const prueba = juego.pruebas.get(clave);
+  prueba.juego = {intentos: INTENTOS_ETAPA, alAcabar: aciertos => acabarEtapa(i, aciertos)};
+  guardarJuego(claveJuego(unidad, "ultima"), i);
+  document.getElementById("titulo").textContent = `${unidad.nombre} · ${i + 1}. ${etapa.nombre}`;
+  const volver = crear("button", {title: "Mapa", "aria-label": "Mapa", onclick: mostrarMapa});
+  volver.innerHTML = SVG_MAPA;
+  modosBarra.replaceChildren(volver);
+  vistaActual = prueba;
+  document.getElementById("centro").replaceChildren(prueba.el);
+  prueba.entrar(etapa.tarjetas);
+}
+
+/** Fin de etapa: estrellas (se guarda la mejor) y seguir, repetir o volver al mapa. */
+function acabarEtapa(i, aciertos) {
+  const {unidad, etapas} = juego;
+  const n = estrellasDe(aciertos);
+  const clave = claveJuego(unidad, etapas[i].clave);
+  const antes = Number(leerJuego(clave, 0));
+  if (n > antes) guardarJuego(clave, n);
+  const hay = i + 1 < etapas.length;
+  const cerrar = accion => {
+    document.removeEventListener("keydown", teclaModal, true);
+    fondo.remove();
+    accion();
+  };
+  const siguiente = () => cerrar(() => hay ? jugarEtapa(i + 1) : mostrarMapa());
+  const teclaModal = e => {
+    if (e.key === "Enter" || e.key === " ") siguiente();
+    else if (e.key === "Escape") cerrar(mostrarMapa);
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const caja = crear("div", {class: "modal fin-etapa", role: "dialog"},
+    crear("div", {class: "uf"}, n === 3 ? "Excellent!" : n > 0 ? "Well done!" : "Try again!"),
+    crear("div", {class: "estrellas-fin"}, ...[0, 1, 2].map(k => crear("span", {class: k < n ? "llena" : ""}, "★"))),
+    crear("p", {}, `${aciertos} / ${INTENTOS_ETAPA}`),
+    ...(n > antes && antes > 0 ? [crear("p", {class: "record"}, "¡Nuevo récord!")] : []),
+    crear("div", {class: "botones-fin"},
+      crear("button", {class: "boton secundario", onclick: () => cerrar(mostrarMapa)}, "Mapa"),
+      crear("button", {class: "boton secundario", onclick: () => cerrar(() => jugarEtapa(i))}, "Repetir"),
+      crear("button", {class: "boton", onclick: siguiente}, hay ? "Siguiente ▶" : "Fin 🏆")));
+  const fondo = crear("div", {class: "modal-fondo"}, caja);
+  document.body.append(fondo);
+  document.addEventListener("keydown", teclaModal, true);
+  hablar(n === 3 ? "Excellent!" : n > 0 ? "Well done!" : "Try again!", () => {});
 }
 
 // Tras pulsar un botón con el dedo o el ratón se le quita el foco: si no, Intro o Espacio
