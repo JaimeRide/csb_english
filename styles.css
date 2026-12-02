@@ -474,6 +474,10 @@ button {
 .etapa.hecha .numero { background: var(--verde); border-color: var(--verde-borde); }
 .etapa.aqui .numero { background: var(--amarillo); border-color: #e0a800; }
 .etapa:hover .numero { transform: scale(1.06); }
+/* Etapas cerradas (aún no se ha jugado la anterior): apagadas, sin estrellas de color */
+.etapa.cerrada { cursor: default; filter: grayscale(1); opacity: 0.45; }
+.etapa.cerrada:hover .numero { transform: none; }
+.etapa.cerrada .numero { background: #e8e8e8; border-color: #9a9a9a; color: #777; box-shadow: none; }
 .etapa .estrellas { font-size: 20px; color: #f2b600; letter-spacing: 2px; text-shadow: 0 1px 0 #8a6d00; }
 .etapa .nombre {
   padding: 1px 8px;

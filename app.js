@@ -1529,7 +1529,9 @@ function leerJuego(clave, defecto) {
 function guardarJuego(clave, valor) {
   try { localStorage.setItem(clave, valor); } catch { /* sin almacenamiento: no pasa nada */ }
 }
+// Al acabar una etapa se guardan sus estrellas (también 0): así se sabe que ya se ha jugado
 const estrellasGuardadas = (unidad, etapa) => Number(leerJuego(claveJuego(unidad, etapa.clave), 0));
+const etapaJugada = (unidad, etapa) => leerJuego(claveJuego(unidad, etapa.clave), null) !== null;
 
 const SVG_MAPA = `<svg viewBox="0 0 100 100" aria-hidden="true">
   <path d="M10 22 L36 12 L64 22 L90 12 L90 78 L64 88 L36 78 L10 88 Z" fill="#f6e3a8" stroke="#282828" stroke-width="5" stroke-linejoin="round"/>
@@ -1540,7 +1542,8 @@ const SVG_MAPA = `<svg viewBox="0 0 100 100" aria-hidden="true">
 const juego = {unidad: null, etapas: [], pruebas: new Map()};
 
 /** El mapa: un camino que baja serpenteando con una parada por etapa y el trofeo al final.
- * Todas las etapas se pueden jugar; el robot espera en la última jugada (o en la primera sin estrellas). */
+ * Cada etapa se abre al acabar la anterior una vez (con las estrellas que sean); las cerradas salen apagadas.
+ * El robot espera en la última que se empezó (o en la primera sin jugar). */
 class VistaMapa {
   constructor() {
     this.robot = {pulsar() {}};  // el teclado (L) no hace nada aquí
@@ -1563,13 +1566,17 @@ class VistaMapa {
 
     const estrellas = etapas.map(e => estrellasGuardadas(unidad, e));
     const ultima = Number(leerJuego(claveJuego(unidad, "ultima"), -1));
-    const aqui = ultima >= 0 && ultima < etapas.length ? ultima : Math.max(0, estrellas.findIndex(n => n === 0));
+    const jugadas = etapas.map(e => etapaJugada(unidad, e));
+    const abierta = i => i === 0 || jugadas[i - 1];
+    const aqui = ultima >= 0 && ultima < etapas.length && abierta(ultima) ? ultima
+      : Math.max(0, jugadas.findIndex(j => !j));
     let actual = null;
     etapas.forEach((etapa, i) => {
       const [x, y] = puntos[i];
       const n = estrellas[i];
-      const boton = crear("button", {class: "etapa" + (n > 0 ? " hecha" : "") + (i === aqui ? " aqui" : ""),
-                                     onclick: () => jugarEtapa(i)},
+      const boton = crear("button", {class: "etapa" + (jugadas[i] ? " hecha" : "") + (i === aqui ? " aqui" : "") +
+                                            (abierta(i) ? "" : " cerrada"),
+                                     onclick: () => { if (abierta(i)) jugarEtapa(i); }},
         crear("span", {class: "numero"}, String(i + 1)),
         crear("span", {class: "estrellas"}, "★".repeat(n) + "☆".repeat(3 - n)),
         crear("span", {class: "nombre"}, etapa.nombre));
@@ -1646,8 +1653,9 @@ function acabarEtapa(i, aciertos) {
   const n = estrellasDe(aciertos);
   const clave = claveJuego(unidad, etapas[i].clave);
   const antes = Number(leerJuego(clave, 0));
-  if (n > antes) guardarJuego(clave, n);
+  if (n > antes || leerJuego(clave, null) === null) guardarJuego(clave, n);  // la primera vez, aunque sean 0
   const hay = i + 1 < etapas.length;
+  if (hay) guardarJuego(claveJuego(unidad, "ultima"), i + 1);  // en el mapa, el robot pasa a la siguiente
   const cerrar = accion => {
     document.removeEventListener("keydown", teclaModal, true);
     fondo.remove();
