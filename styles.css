@@ -499,17 +499,6 @@ button {
 @keyframes saltar { 50% { transform: translateY(-10px); } }
 .adorno { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
 .adorno svg { display: block; width: 100%; height: auto; }
-.puente {
-  position: absolute;
-  width: 58px;
-  height: 40px;
-  transform: translate(-50%, -50%);
-  border-left: 4px solid #6b4423;
-  border-right: 4px solid #6b4423;
-  background: repeating-linear-gradient(0deg, #a0703f 0 7px, #7d5530 7px 9px);
-  border-radius: 3px;
-  pointer-events: none;
-}
 .trofeo {
   position: absolute;
   transform: translate(-50%, -40px);

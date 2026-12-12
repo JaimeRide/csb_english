@@ -1571,23 +1571,23 @@ const juego = {unidad: null, etapas: [], pruebas: new Map()};
 
 /* Adornos del mapa (dibujos sencillos en SVG): árboles, pinos, casas, montañas y arbustos */
 const ADORNOS = {
-  arbol: [44, `<svg viewBox="0 0 40 50"><rect x="17" y="28" width="6" height="18" rx="2" fill="#8b5a2b"/>
+  arbol: [68, `<svg viewBox="0 0 40 50"><rect x="17" y="28" width="6" height="18" rx="2" fill="#8b5a2b"/>
     <circle cx="20" cy="19" r="15" fill="#5aa84f" stroke="#3d7a35" stroke-width="2.5"/>
     <circle cx="14" cy="15" r="4" fill="#77c46b"/></svg>`],
-  pino: [40, `<svg viewBox="0 0 40 56"><rect x="17" y="44" width="6" height="10" fill="#8b5a2b"/>
+  pino: [62, `<svg viewBox="0 0 40 56"><rect x="17" y="44" width="6" height="10" fill="#8b5a2b"/>
     <polygon points="20,2 6,24 34,24" fill="#3f8f4a" stroke="#2c6b35" stroke-width="2" stroke-linejoin="round"/>
     <polygon points="20,14 3,38 37,38" fill="#3f8f4a" stroke="#2c6b35" stroke-width="2" stroke-linejoin="round"/>
     <polygon points="20,26 1,48 39,48" fill="#3f8f4a" stroke="#2c6b35" stroke-width="2" stroke-linejoin="round"/></svg>`],
-  casa: [52, `<svg viewBox="0 0 50 46"><rect x="9" y="20" width="32" height="24" fill="#f7e6c4" stroke="#8a6d4b" stroke-width="2.5"/>
+  casa: [78, `<svg viewBox="0 0 50 46"><rect x="9" y="20" width="32" height="24" fill="#f7e6c4" stroke="#8a6d4b" stroke-width="2.5"/>
     <polygon points="4,22 25,4 46,22" fill="#d9534f" stroke="#9b2f2b" stroke-width="2.5" stroke-linejoin="round"/>
     <rect x="21" y="30" width="9" height="14" fill="#8b5a2b"/>
     <rect x="12" y="25" width="7" height="7" fill="#9fd3f2" stroke="#8a6d4b" stroke-width="1.5"/>
     <rect x="33" y="8" width="5" height="9" fill="#8a6d4b"/></svg>`],
-  montana: [86, `<svg viewBox="0 0 86 54"><polygon points="34,52 60,14 86,52" fill="#b7c0c9" stroke="#7d8894" stroke-width="2.5" stroke-linejoin="round"/>
+  montana: [120, `<svg viewBox="0 0 86 54"><polygon points="34,52 60,14 86,52" fill="#b7c0c9" stroke="#7d8894" stroke-width="2.5" stroke-linejoin="round"/>
     <polygon points="0,52 30,4 60,52" fill="#9aa5b1" stroke="#6b7682" stroke-width="2.5" stroke-linejoin="round"/>
     <polygon points="22,17 30,4 38,17 34,15 30,19 26,15" fill="white"/>
     <polygon points="54,23 60,14 66,23 62,21 58,24" fill="white"/></svg>`],
-  arbusto: [34, `<svg viewBox="0 0 40 26"><ellipse cx="12" cy="16" rx="11" ry="9" fill="#6bb35e" stroke="#3d7a35" stroke-width="2"/>
+  arbusto: [50, `<svg viewBox="0 0 40 26"><ellipse cx="12" cy="16" rx="11" ry="9" fill="#6bb35e" stroke="#3d7a35" stroke-width="2"/>
     <ellipse cx="27" cy="15" rx="12" ry="10" fill="#6bb35e" stroke="#3d7a35" stroke-width="2"/>
     <circle cx="24" cy="10" r="2.5" fill="#f28b82"/><circle cx="12" cy="12" r="2.5" fill="#ffd966"/></svg>`],
 };
@@ -1622,7 +1622,7 @@ class VistaMapa {
 
   entrar() {
     const {unidad, etapas} = juego;
-    const paso = 120, arriba = 70, extraRio = 80;
+    const paso = 120, arriba = 70, extraRio = 100;
     // Ríos: cruzan el mapa de lado a lado tras algunas etapas (cada 4), con más sitio para no tapar nada
     const rios = [];
     for (let i = 1; i < etapas.length; i += 4) rios.push(i);
@@ -1638,37 +1638,19 @@ class VistaMapa {
       return [x0, y0, x0, y0 + (y1 - y0) / 2, x1, y1 - (y1 - y0) / 2, x1, y1];
     };
     const trazo = puntos.map(([x, y], i) => i === 0 ? `M${x} ${y}` : `C${tramo(i).slice(2).join(" ")}`).join(" ");
-    // El río pasa justo por debajo del nombre de la etapa; el puente, donde lo cruza el camino
-    const yRio = i => puntos[i][1] + paso + 10;
-    const xCamino = (i, y) => {
-      const [x0, y0, cx0, cy0, cx1, cy1, x1, y1] = tramo(i);
-      const en = (t, a, b, c, d) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
-      let [lo, hi] = [0, 1];
-      for (let k = 0; k < 30; k++) {
-        const t = (lo + hi) / 2;
-        if (en(t, y0, cy0, cy1, y1) < y) lo = t; else hi = t;
-      }
-      return en(lo, x0, cx0, cx1, x1);
-    };
+    // El río pasa justo por debajo del nombre de la etapa; el camino lo cruza por encima
+    const yRio = i => puntos[i][1] + paso + 28;
     const ondas = rios.map(i => {
       const y = yRio(i);
       const d = `M-5 ${y} C15 ${y - 22} 25 ${y + 22} 45 ${y} S75 ${y - 22} 105 ${y}`;
       return `<path d="${d}" fill="none" stroke="#5aa9dc" stroke-width="30" vector-effect="non-scaling-stroke"/>
-        <path d="${d}" fill="none" stroke="#8fcdf2" stroke-width="18" vector-effect="non-scaling-stroke"/>
-        <path d="${d}" fill="none" stroke="#c9ebff" stroke-width="2" stroke-dasharray="6 16" vector-effect="non-scaling-stroke"/>`;
+        <path d="${d}" fill="none" stroke="#8fcdf2" stroke-width="18" vector-effect="non-scaling-stroke"/>`;
     }).join("");
     this.camino.style.height = alto + "px";
     this.camino.innerHTML = `<svg class="sendero" viewBox="0 0 100 ${alto}" preserveAspectRatio="none" style="height:${alto}px">
       ${ondas}
       <path d="${trazo}" fill="none" stroke="#e9d3a6" stroke-width="26" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       <path d="${trazo}" fill="none" stroke="#fff6e0" stroke-width="4" stroke-dasharray="10 12" vector-effect="non-scaling-stroke"/></svg>`;
-    // Puentes: donde el camino cruza cada río (a medio camino entre las dos etapas)
-    for (const i of rios) {
-      const puente = crear("div", {class: "puente"});
-      puente.style.left = xCamino(i + 1, yRio(i)) + "%";
-      puente.style.top = yRio(i) + "px";
-      this.camino.append(puente);
-    }
     // Adornos repartidos por el mapa sin tapar paradas, nombres, ríos ni otros adornos
     const ancho = this.camino.clientWidth || 390;
     const azar = azarFijo(UNIDADES.indexOf(unidad) * 1000 + 7);
@@ -1678,11 +1660,12 @@ class VistaMapa {
       ...rios.map(i => [-999, yRio(i) - 30, 9999, yRio(i) + 30]),
     ];
     const choca = c => ocupado.some(o => c[0] < o[2] && c[2] > o[0] && c[1] < o[3] && c[3] > o[1]);
-    for (let y = 40; y < alto - 30; y += 45) {
-      for (let intento = 0; intento < 3; intento++) {
+    // pocos y grandes: como mucho uno por franja de 110 px
+    for (let y = 50; y < alto - 40; y += 110) {
+      for (let intento = 0; intento < 5; intento++) {
         const tipo = tipos[Math.floor(azar() * tipos.length)];
         const [lado, svg] = ADORNOS[tipo];
-        const [x, yy] = [lado / 2 + 4 + azar() * (ancho - lado - 8), y + azar() * 30];
+        const [x, yy] = [lado / 2 + 4 + azar() * (ancho - lado - 8), y + azar() * 50];
         const caja = [x - lado / 2 - 6, yy - lado / 2 - 6, x + lado / 2 + 6, yy + lado / 2 + 6];
         if (choca(caja)) continue;
         ocupado.push(caja);
