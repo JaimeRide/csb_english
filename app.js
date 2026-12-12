@@ -1112,7 +1112,6 @@ class VistaFrasePrueba {
 
     this.filas = [0, 1, 2, 3].map(() => crear("div", {class: "paso"}));
     this.frase = crear("div", {class: "caja frase"});
-    const cajas = crear("div", {class: "cajas"}, crear("div", {class: "caja pasos"}, ...this.filas), this.frase);
 
     // El robot comprueba y dice la frase correcta: se activa cuando están todos los pasos elegidos.
     // Después se pasa a la siguiente arrastrando (o con Siguiente en el ordenador)
@@ -1122,12 +1121,15 @@ class VistaFrasePrueba {
       return this.correctas.join(" ");
     });
     this.siguienteBtn = crear("button", {class: "boton fuerte solo-raton", onclick: () => this.siguiente()}, "Siguiente ▶");
+    // El robot, al lado de la frase y no abajo del todo: en Android la barra del sistema lo tapaba
+    const cajas = crear("div", {class: "cajas"}, crear("div", {class: "caja pasos"}, ...this.filas),
+                        crear("div", {class: "fila-frase"}, this.frase, this.robot.el));
     this.arrastre = arrastre(this.hueco, this.marco, {
       siguiente: () => this.siguiente(), puedeSiguiente: () => this.corregida,
       anterior: null, puedeAnterior: () => false});
     this.el = crear("section", {class: "vista"},
                     crear("div", {class: "fila-marcador"}, this.marcador, this.etiquetaNivel), this.hueco, cajas,
-                    crear("div", {class: "fila-botones"}, this.robot.el, this.siguienteBtn));
+                    crear("div", {class: "fila-botones solo-raton"}, this.siguienteBtn));
   }
 
   /** Con niveles, entra con el último y enseña el selector de nivel. */

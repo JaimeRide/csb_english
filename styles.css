@@ -379,8 +379,10 @@ button {
 }
 .caja.pasos { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 auto; }
 .caja.frase .pregunta { font-size: 0.8em; color: #666; margin-bottom: 4px; }
+.fila-frase { flex: 1 1 300px; display: flex; align-items: center; gap: 10px; }
+.fila-frase .robot { flex: none; }
 .caja.frase {
-  flex: 1 1 260px;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -551,3 +553,7 @@ button {
   .robot { height: 50px; }
   .robot.grande { height: 72px; }
 }
+/* En el móvil, un margen abajo por si la barra del sistema de Android se pone encima
+   sin avisar (env(safe-area-inset-bottom) a veces vale 0 aunque la barra tape) */
+.tactil .vista { padding-bottom: max(36px, env(safe-area-inset-bottom)); }
+.tactil .vista.mapa { padding-bottom: 0; }
