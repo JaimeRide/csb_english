@@ -1535,8 +1535,8 @@ function etapasDe(unidad) {
   return [
     // De cada tipo, dos etapas seguidas: Listening (oír y elegir el dibujo) y Reading (leer y elegir la palabra)
     ...conTarjetas(unidad.tipos).flatMap(tipo => [
-      {clave: "vocab_" + tipo, nombre: `${nombreTipo(tipo)} · Listening`, tarjetas: tarjetasDe("vocab", [tipo])},
-      {clave: "lectura_" + tipo, nombre: `${nombreTipo(tipo)} · Reading`, tarjetas: tarjetasDe("vocab", [tipo]),
+      {clave: "vocab_" + tipo, nombre: `Words - Listening: ${nombreTipo(tipo)}`, tarjetas: tarjetasDe("vocab", [tipo])},
+      {clave: "lectura_" + tipo, nombre: `Words - Reading: ${nombreTipo(tipo)}`, tarjetas: tarjetasDe("vocab", [tipo]),
        config: {pasos: [0], nuevo: nuevaPalabra, punto: false}},  // una palabra: sin punto
     ]),
     ...unidad.grammar.map(([vista, tipos, nombre]) => {

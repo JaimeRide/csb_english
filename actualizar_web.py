@@ -244,16 +244,38 @@ def main():
         f"window.DATOS = {json.dumps({'version': version, 'tarjetas': tarjetas, 'audios': audios}, indent=1, ensure_ascii=False)};\n",
         encoding="utf-8")
     archivos.append("data.js")
+    # Cada archivo con la huella de su contenido: al actualizar, el móvil solo descarga los que han cambiado
+    huella = lambda a: hashlib.sha1((WEB / a).read_bytes()).hexdigest()[:10]
+    huellas = {"./": huella("index.html"), **{a: huella(a) for a in archivos}}
 
     (WEB / "sw.js").write_text(f"""// Generado por actualizar_web.py: no editar a mano
 const CACHE = "ingles-{version}";
-const ARCHIVOS = {json.dumps(["./"] + archivos, indent=1)};
+// archivo -> huella de su contenido; en la caché se guarda como "archivo?v=huella"
+const ARCHIVOS = {json.dumps(huellas, indent=1)};
+const EN_PARALELO = 8;
+
+/** Lo que no ha cambiado se copia de la versión anterior; lo nuevo, del servidor
+ * (cache: "reload": no de la caché del navegador, que podría ser la versión vieja). */
+async function guardar(cache, [archivo, huella]) {{
+  const clave = `${{archivo}}?v=${{huella}}`;
+  let r = await caches.match(clave);
+  if (!r) {{
+    r = await fetch(new Request(clave, {{cache: "reload"}}));
+    if (!r.ok) throw new Error(`${{clave}}: ${{r.status}}`);
+  }}
+  await cache.put(clave, r);
+}}
 
 self.addEventListener("install", e => {{
-  // cache: "reload": siempre del servidor, no de la caché del navegador (que podría ser la versión vieja)
-  e.waitUntil(caches.open(CACHE)
-    .then(c => c.addAll(ARCHIVOS.map(a => new Request(a, {{cache: "reload"}}))))
-    .then(() => self.skipWaiting()));
+  e.waitUntil((async () => {{
+    const cache = await caches.open(CACHE);
+    const pendientes = Object.entries(ARCHIVOS);
+    const trabajador = async () => {{
+      while (pendientes.length) await guardar(cache, pendientes.pop());
+    }};
+    await Promise.all(Array.from({{length: EN_PARALELO}}, trabajador));
+    await self.skipWaiting();
+  }})());
 }});
 self.addEventListener("activate", e => {{
   e.waitUntil(caches.keys()
@@ -261,7 +283,9 @@ self.addEventListener("activate", e => {{
     .then(() => self.clients.claim()));
 }});
 self.addEventListener("fetch", e => {{
-  e.respondWith(caches.match(e.request, {{ignoreSearch: true}}).then(r => r || fetch(e.request)));
+  e.respondWith(caches.open(CACHE)
+    .then(c => c.match(e.request, {{ignoreSearch: true}}))
+    .then(r => r || fetch(e.request)));
 }});
 """, encoding="utf-8")
 
