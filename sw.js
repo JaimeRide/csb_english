@@ -1,11 +1,11 @@
 // Generado por actualizar_web.py: no editar a mano
-const CACHE = "ingles-900dc2e670";
+const CACHE = "ingles-292027d7c2";
 // archivo -> huella de su contenido; en la caché se guarda como "archivo?v=huella"
 const ARCHIVOS = {
  "./": "aeb962bf73",
  "index.html": "aeb962bf73",
- "styles.css": "38a0a65e84",
- "app.js": "193c24eff5",
+ "styles.css": "2671b2decf",
+ "app.js": "b7e554d170",
  "manifest.webmanifest": "3e81c92882",
  "img/app-192.png": "09df50f606",
  "img/app-512.png": "3031a6ffaa",
@@ -1283,7 +1283,7 @@ const ARCHIVOS = {
  "audio/alan/you_haven_t_got_a_pencil.ogg": "ed14ab0757",
  "audio/alan/you_haven_t_got_a_pencil_case.ogg": "ac5e2b7118",
  "audio/alan/you_haven_t_got_a_sharpener.ogg": "be58bfad5b",
- "data.js": "f5b6e38b6f"
+ "data.js": "a827a28535"
 };
 const EN_PARALELO = 8;
 

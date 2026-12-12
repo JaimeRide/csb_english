@@ -52,6 +52,10 @@ button {
   padding-top: max(8px, env(safe-area-inset-top));
   background: var(--menu);
   flex: none;
+  /* por si algo desplaza la página entera, la barra (y el menú) siguen arriba a la vista */
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
 
 .boton-menu {
@@ -445,7 +449,7 @@ button {
 
 /* ---------- Game: mapa de la unidad ---------- */
 
-.vista.mapa { display: block; overflow-y: auto; padding: 0; background: #cfe6b4; }
+.vista.mapa { display: block; overflow-y: auto; overflow-x: hidden; padding: 0; background: #cfe6b4; }
 .camino { position: relative; width: min(560px, 100%); margin: 0 auto; }
 .sendero { position: absolute; left: 0; top: 0; width: 100%; }
 .etapa {

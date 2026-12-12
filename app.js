@@ -1735,7 +1735,11 @@ class VistaMapa {
     trofeo.style.left = x + "%";
     trofeo.style.top = y + "px";
     this.camino.append(trofeo);
-    if (actual) requestAnimationFrame(() => actual.scrollIntoView({block: "center"}));
+    // Se desplaza solo el mapa (scrollIntoView movía también la página y la barra de arriba desaparecía)
+    if (actual) requestAnimationFrame(() => {
+      this.el.scrollTop = actual.offsetTop - this.el.clientHeight / 2;
+      document.scrollingElement.scrollTop = 0;
+    });
   }
 
   tecla() { return false; }
