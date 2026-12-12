@@ -32,7 +32,8 @@ VOZ = WEB.parent / "voz"
 # Voces que se pueden elegir al abrir la app (el orden es el del selector)
 VOCES = {"alba": "en_GB-alba-medium.onnx", "alan": "en_GB-alan-medium.onnx"}
 # Ajustes del efecto robótico (si se cambian, se regeneran todos los audios)
-AJUSTES_VOZ = {"velocidad": 1.1, "mezcla": 0.35, "anillo_hz": 55.0, "eco_ms": 9.0, "eco": 0.3}
+# robot: False = voz limpia, más fácil de entender para un niño (el efecto queda por si se quiere volver)
+AJUSTES_VOZ = {"velocidad": 1.1, "robot": False, "mezcla": 0.35, "anillo_hz": 55.0, "eco_ms": 9.0, "eco": 0.3}
 SALUDO = "Hello!"  # lo dice el robot elegido en el selector
 # Al acabar una etapa del modo juego, según las estrellas (igual que en app.js)
 FIN_ETAPA = {"Excellent!", "Well done!", "Try again!"}
@@ -140,7 +141,10 @@ def textos_a_decir(tarjetas):
 
 
 def efecto_robot(audio, sr, np):
-    """Modulador en anillo (voz de robot clásica) + eco metálico muy corto."""
+    """Modulador en anillo (voz de robot clásica) + eco metálico muy corto.
+    Con "robot" desactivado, solo se normaliza el volumen."""
+    if not AJUSTES_VOZ["robot"]:
+        return audio / (np.max(np.abs(audio)) + 1e-9) * 0.9
     t = np.arange(len(audio)) / sr
     anillo = audio * np.sin(2 * np.pi * AJUSTES_VOZ["anillo_hz"] * t)
     salida = (1 - AJUSTES_VOZ["mezcla"]) * audio + AJUSTES_VOZ["mezcla"] * anillo
