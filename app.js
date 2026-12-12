@@ -1197,7 +1197,7 @@ class VistaFrasePrueba {
         return b;
       }));
     });
-    const respuesta = this.elegido.map(e => e || "___").join(" ") + ".";
+    const respuesta = this.elegido.map(e => e || "___").join(" ") + (this.config.punto === false ? "" : ".");
     this.frase.replaceChildren(...(this.pregunta ? [crear("div", {class: "pregunta"}, this.pregunta)] : []),
                                crear("div", {}, respuesta));
     this.siguienteBtn.disabled = !this.corregida;
@@ -1506,13 +1506,39 @@ function ponerVista(vista) {
 
 const INTENTOS_ETAPA = 10;  // ejercicios de cada etapa del mapa
 
-/** Etapas del mapa de una unidad: primero el vocabulario de cada tipo (la prueba de listening)
+/** Reading en el juego: el dibujo y cuatro palabras para elegir la suya; al comprobar, el robot la dice. */
+function componerPalabra(tarjeta) {
+  const [W, H] = [800, 520];
+  const lienzo = crear("canvas");
+  lienzo.width = W;
+  lienzo.height = H;
+  const ctx = lienzo.getContext("2d");
+  const img = tarjeta.tipo === "color" ? dibujoTarjeta(tarjeta) : listas.get(tarjeta.archivo);
+  const escala = Math.min((W - 40) / img.width, (H - 40) / img.height);
+  const [w, h] = [img.width * escala, img.height * escala];
+  ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+  return lienzo;
+}
+
+function nuevaPalabra(tarjetas, estado) {
+  if (!estado.mazo || !estado.mazo.length) estado.mazo = barajar(tarjetas.map(conVariante));  // cada palabra, una vez
+  const t = estado.mazo.pop();
+  const otras = barajar(tarjetas.filter(o => o.nombre !== t.nombre)).slice(0, 3).map(o => o.nombre);
+  return {opciones: [barajar([t.nombre, ...otras])], correctas: [t.nombre], lienzo: componerPalabra(t)};
+}
+
+/** Etapas del mapa de una unidad: primero el vocabulario de cada tipo (Listening y Reading)
  * y luego cada apartado de Grammar.
- * {clave, nombre, tarjetas, config de la prueba de Grammar (siempre con pasos fijos, sin elegir nivel)} */
+ * {clave, nombre, tarjetas, config de la prueba de elegir (sin config: la de listening; siempre
+ * con pasos fijos, sin elegir nivel)} */
 function etapasDe(unidad) {
   return [
-    ...conTarjetas(unidad.tipos).map(tipo => ({
-      clave: "vocab_" + tipo, nombre: `Words: ${nombreTipo(tipo)}`, tarjetas: tarjetasDe("vocab", [tipo])})),
+    // De cada tipo, dos etapas seguidas: Listening (oír y elegir el dibujo) y Reading (leer y elegir la palabra)
+    ...conTarjetas(unidad.tipos).flatMap(tipo => [
+      {clave: "vocab_" + tipo, nombre: `${nombreTipo(tipo)} · Listening`, tarjetas: tarjetasDe("vocab", [tipo])},
+      {clave: "lectura_" + tipo, nombre: `${nombreTipo(tipo)} · Reading`, tarjetas: tarjetasDe("vocab", [tipo]),
+       config: {pasos: [0], nuevo: nuevaPalabra, punto: false}},  // una palabra: sin punto
+    ]),
     ...unidad.grammar.map(([vista, tipos, nombre]) => {
       const config = vistas[vista + "Prueba"].config;
       return {clave: vista, nombre, tarjetas: tarjetasDe(vista, tipos),
