@@ -1569,9 +1569,50 @@ const SVG_MAPA = `<svg viewBox="0 0 100 100" aria-hidden="true">
 
 const juego = {unidad: null, etapas: [], pruebas: new Map()};
 
-/** El mapa: un camino que baja serpenteando con una parada por etapa y el trofeo al final.
- * Cada etapa se abre al acabar la anterior una vez (con las estrellas que sean); las cerradas salen apagadas.
- * El robot espera en la última que se empezó (o en la primera sin jugar). */
+/* Adornos del mapa (dibujos sencillos en SVG): árboles, pinos, casas, montañas y arbustos */
+const ADORNOS = {
+  arbol: [44, `<svg viewBox="0 0 40 50"><rect x="17" y="28" width="6" height="18" rx="2" fill="#8b5a2b"/>
+    <circle cx="20" cy="19" r="15" fill="#5aa84f" stroke="#3d7a35" stroke-width="2.5"/>
+    <circle cx="14" cy="15" r="4" fill="#77c46b"/></svg>`],
+  pino: [40, `<svg viewBox="0 0 40 56"><rect x="17" y="44" width="6" height="10" fill="#8b5a2b"/>
+    <polygon points="20,2 6,24 34,24" fill="#3f8f4a" stroke="#2c6b35" stroke-width="2" stroke-linejoin="round"/>
+    <polygon points="20,14 3,38 37,38" fill="#3f8f4a" stroke="#2c6b35" stroke-width="2" stroke-linejoin="round"/>
+    <polygon points="20,26 1,48 39,48" fill="#3f8f4a" stroke="#2c6b35" stroke-width="2" stroke-linejoin="round"/></svg>`],
+  casa: [52, `<svg viewBox="0 0 50 46"><rect x="9" y="20" width="32" height="24" fill="#f7e6c4" stroke="#8a6d4b" stroke-width="2.5"/>
+    <polygon points="4,22 25,4 46,22" fill="#d9534f" stroke="#9b2f2b" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="21" y="30" width="9" height="14" fill="#8b5a2b"/>
+    <rect x="12" y="25" width="7" height="7" fill="#9fd3f2" stroke="#8a6d4b" stroke-width="1.5"/>
+    <rect x="33" y="8" width="5" height="9" fill="#8a6d4b"/></svg>`],
+  montana: [86, `<svg viewBox="0 0 86 54"><polygon points="34,52 60,14 86,52" fill="#b7c0c9" stroke="#7d8894" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="0,52 30,4 60,52" fill="#9aa5b1" stroke="#6b7682" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="22,17 30,4 38,17 34,15 30,19 26,15" fill="white"/>
+    <polygon points="54,23 60,14 66,23 62,21 58,24" fill="white"/></svg>`],
+  arbusto: [34, `<svg viewBox="0 0 40 26"><ellipse cx="12" cy="16" rx="11" ry="9" fill="#6bb35e" stroke="#3d7a35" stroke-width="2"/>
+    <ellipse cx="27" cy="15" rx="12" ry="10" fill="#6bb35e" stroke="#3d7a35" stroke-width="2"/>
+    <circle cx="24" cy="10" r="2.5" fill="#f28b82"/><circle cx="12" cy="12" r="2.5" fill="#ffd966"/></svg>`],
+};
+
+/** Números al azar pero siempre los mismos para cada unidad: el mapa no cambia de una vez a otra. */
+function azarFijo(semilla) {
+  return () => {
+    semilla = (semilla + 0x6D2B79F5) | 0;
+    let t = Math.imul(semilla ^ (semilla >>> 15), 1 | semilla);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** El robot del usuario (con su lazo o su bigote) para el mapa. */
+const robotMapa = (opciones = {}) => {
+  const robot = crear("span", {class: "robot-mapa"});
+  robot.innerHTML = svgRobot({adorno: (ROBOTS.find(r => r.voz === voz.robot) || ROBOTS[0]).adorno, ...opciones});
+  return robot;
+};
+
+/** El mapa: un camino que baja serpenteando con una parada por etapa y el trofeo al final, entre
+ * árboles, casas, montañas y ríos. Cada etapa se abre al acabar la anterior una vez (con las estrellas
+ * que sean); las cerradas salen apagadas. El robot espera en la siguiente a la última acabada
+ * y, al acabar la última, celebra junto al trofeo. */
 class VistaMapa {
   constructor() {
     this.robot = {pulsar() {}};  // el teclado (L) no hace nada aquí
@@ -1581,22 +1622,86 @@ class VistaMapa {
 
   entrar() {
     const {unidad, etapas} = juego;
-    const paso = 120, arriba = 70;
-    const alto = arriba + etapas.length * paso + 90;
-    const puntos = [...etapas, null].map((_, i) => [50 + 24 * Math.sin(i * Math.PI / 2), arriba + i * paso]);
-    const trazo = puntos.map(([x, y], i) => i === 0 ? `M${x} ${y}` :
-      `C${puntos[i - 1][0]} ${puntos[i - 1][1] + paso / 2} ${x} ${y - paso / 2} ${x} ${y}`).join(" ");
-    const svg = `<svg class="sendero" viewBox="0 0 100 ${alto}" preserveAspectRatio="none" style="height:${alto}px">
+    const paso = 120, arriba = 70, extraRio = 80;
+    // Ríos: cruzan el mapa de lado a lado tras algunas etapas (cada 4), con más sitio para no tapar nada
+    const rios = [];
+    for (let i = 1; i < etapas.length; i += 4) rios.push(i);
+    const puntos = [];
+    let yy = arriba;
+    for (let i = 0; i <= etapas.length; i++) {
+      puntos.push([50 + 24 * Math.sin(i * Math.PI / 2), yy]);
+      yy += paso + (rios.includes(i) ? extraRio : 0);
+    }
+    const alto = puntos[etapas.length][1] + 90;
+    const tramo = i => {  // curva del camino de la etapa i-1 a la i: [x0, y0, x1, y1] y sus puntos de control
+      const [[x0, y0], [x1, y1]] = [puntos[i - 1], puntos[i]];
+      return [x0, y0, x0, y0 + (y1 - y0) / 2, x1, y1 - (y1 - y0) / 2, x1, y1];
+    };
+    const trazo = puntos.map(([x, y], i) => i === 0 ? `M${x} ${y}` : `C${tramo(i).slice(2).join(" ")}`).join(" ");
+    // El río pasa justo por debajo del nombre de la etapa; el puente, donde lo cruza el camino
+    const yRio = i => puntos[i][1] + paso + 10;
+    const xCamino = (i, y) => {
+      const [x0, y0, cx0, cy0, cx1, cy1, x1, y1] = tramo(i);
+      const en = (t, a, b, c, d) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
+      let [lo, hi] = [0, 1];
+      for (let k = 0; k < 30; k++) {
+        const t = (lo + hi) / 2;
+        if (en(t, y0, cy0, cy1, y1) < y) lo = t; else hi = t;
+      }
+      return en(lo, x0, cx0, cx1, x1);
+    };
+    const ondas = rios.map(i => {
+      const y = yRio(i);
+      const d = `M-5 ${y} C15 ${y - 22} 25 ${y + 22} 45 ${y} S75 ${y - 22} 105 ${y}`;
+      return `<path d="${d}" fill="none" stroke="#5aa9dc" stroke-width="30" vector-effect="non-scaling-stroke"/>
+        <path d="${d}" fill="none" stroke="#8fcdf2" stroke-width="18" vector-effect="non-scaling-stroke"/>
+        <path d="${d}" fill="none" stroke="#c9ebff" stroke-width="2" stroke-dasharray="6 16" vector-effect="non-scaling-stroke"/>`;
+    }).join("");
+    this.camino.style.height = alto + "px";
+    this.camino.innerHTML = `<svg class="sendero" viewBox="0 0 100 ${alto}" preserveAspectRatio="none" style="height:${alto}px">
+      ${ondas}
       <path d="${trazo}" fill="none" stroke="#e9d3a6" stroke-width="26" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       <path d="${trazo}" fill="none" stroke="#fff6e0" stroke-width="4" stroke-dasharray="10 12" vector-effect="non-scaling-stroke"/></svg>`;
-    this.camino.style.height = alto + "px";
-    this.camino.innerHTML = svg;
+    // Puentes: donde el camino cruza cada río (a medio camino entre las dos etapas)
+    for (const i of rios) {
+      const puente = crear("div", {class: "puente"});
+      puente.style.left = xCamino(i + 1, yRio(i)) + "%";
+      puente.style.top = yRio(i) + "px";
+      this.camino.append(puente);
+    }
+    // Adornos repartidos por el mapa sin tapar paradas, nombres, ríos ni otros adornos
+    const ancho = this.camino.clientWidth || 390;
+    const azar = azarFijo(UNIDADES.indexOf(unidad) * 1000 + 7);
+    const tipos = Object.keys(ADORNOS);
+    const ocupado = [  // cajas [izquierda, arriba, derecha, abajo] en px
+      ...puntos.map(([x, y]) => [x * ancho / 100 - 70, y - 55, x * ancho / 100 + 70, y + 115]),
+      ...rios.map(i => [-999, yRio(i) - 30, 9999, yRio(i) + 30]),
+    ];
+    const choca = c => ocupado.some(o => c[0] < o[2] && c[2] > o[0] && c[1] < o[3] && c[3] > o[1]);
+    for (let y = 40; y < alto - 30; y += 45) {
+      for (let intento = 0; intento < 3; intento++) {
+        const tipo = tipos[Math.floor(azar() * tipos.length)];
+        const [lado, svg] = ADORNOS[tipo];
+        const [x, yy] = [lado / 2 + 4 + azar() * (ancho - lado - 8), y + azar() * 30];
+        const caja = [x - lado / 2 - 6, yy - lado / 2 - 6, x + lado / 2 + 6, yy + lado / 2 + 6];
+        if (choca(caja)) continue;
+        ocupado.push(caja);
+        const adorno = crear("div", {class: "adorno"});
+        adorno.innerHTML = svg;
+        adorno.style.width = lado + "px";
+        adorno.style.left = x + "px";
+        adorno.style.top = yy + "px";
+        this.camino.append(adorno);
+        break;
+      }
+    }
 
     const estrellas = etapas.map(e => estrellasGuardadas(unidad, e));
     const ultima = Number(leerJuego(claveJuego(unidad, "ultima"), -1));
     const jugadas = etapas.map(e => etapaJugada(unidad, e));
     const abierta = i => i === 0 || jugadas[i - 1];
-    const aqui = ultima >= 0 && ultima < etapas.length && abierta(ultima) ? ultima
+    const enTrofeo = ultima === etapas.length && jugadas[etapas.length - 1];
+    const aqui = enTrofeo ? -1 : ultima >= 0 && ultima < etapas.length && abierta(ultima) ? ultima
       : Math.max(0, jugadas.findIndex(j => !j));
     let actual = null;
     etapas.forEach((etapa, i) => {
@@ -1611,18 +1716,22 @@ class VistaMapa {
       boton.style.left = x + "%";
       boton.style.top = y + "px";
       if (i === aqui) {
-        const robot = crear("span", {class: "robot-mapa"});
-        robot.innerHTML = svgRobot({adorno: (ROBOTS.find(r => r.voz === voz.robot) || ROBOTS[0]).adorno});
-        boton.append(robot);
+        boton.append(robotMapa());
         actual = boton;
       }
       this.camino.append(boton);
     });
-    // Al final, el trofeo con todas las estrellas conseguidas
+    // Al final, el trofeo con todas las estrellas conseguidas; tras la última etapa, el robot celebra a su lado
     const total = estrellas.reduce((a, b) => a + b, 0);
     const [x, y] = puntos[etapas.length];
     const trofeo = crear("div", {class: "trofeo" + (estrellas.every(n => n > 0) ? " ganado" : "")},
       crear("span", {class: "copa"}, "🏆"), crear("span", {}, `★ ${total} / ${etapas.length * 3}`));
+    if (enTrofeo) {
+      const robot = robotMapa({animo: "feliz", boca: true});
+      robot.classList.add("celebra");
+      trofeo.append(robot);
+      actual = trofeo;
+    }
     trofeo.style.left = x + "%";
     trofeo.style.top = y + "px";
     this.camino.append(trofeo);
@@ -1682,17 +1791,15 @@ function acabarEtapa(i, aciertos) {
   const clave = claveJuego(unidad, etapas[i].clave);
   const antes = Number(leerJuego(clave, 0));
   if (n > antes || leerJuego(clave, null) === null) guardarJuego(clave, n);  // la primera vez, aunque sean 0
-  const hay = i + 1 < etapas.length;
-  if (hay) guardarJuego(claveJuego(unidad, "ultima"), i + 1);  // en el mapa, el robot pasa a la siguiente
-  const cerrar = accion => {
+  // Siempre se vuelve al mapa, con el robot en la siguiente etapa (tras la última, junto al trofeo)
+  guardarJuego(claveJuego(unidad, "ultima"), i + 1);
+  mostrarMapa();
+  const cerrar = () => {
     document.removeEventListener("keydown", teclaModal, true);
     fondo.remove();
-    accion();
   };
-  const siguiente = () => cerrar(() => hay ? jugarEtapa(i + 1) : mostrarMapa());
   const teclaModal = e => {
-    if (e.key === "Enter" || e.key === " ") siguiente();
-    else if (e.key === "Escape") cerrar(mostrarMapa);
+    if (["Enter", " ", "Escape"].includes(e.key)) cerrar();
     e.preventDefault();
     e.stopPropagation();
   };
@@ -1701,10 +1808,7 @@ function acabarEtapa(i, aciertos) {
     crear("div", {class: "estrellas-fin"}, ...[0, 1, 2].map(k => crear("span", {class: k < n ? "llena" : ""}, "★"))),
     crear("p", {}, `${aciertos} / ${INTENTOS_ETAPA}`),
     ...(n > antes && antes > 0 ? [crear("p", {class: "record"}, "¡Nuevo récord!")] : []),
-    crear("div", {class: "botones-fin"},
-      crear("button", {class: "boton secundario", onclick: () => cerrar(mostrarMapa)}, "Mapa"),
-      crear("button", {class: "boton secundario", onclick: () => cerrar(() => jugarEtapa(i))}, "Repetir"),
-      crear("button", {class: "boton", onclick: siguiente}, hay ? "Siguiente ▶" : "Fin 🏆")));
+    crear("button", {class: "boton", onclick: cerrar}, "OK"));
   const fondo = crear("div", {class: "modal-fondo"}, caja);
   document.body.append(fondo);
   document.addEventListener("keydown", teclaModal, true);
