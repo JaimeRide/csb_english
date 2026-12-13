@@ -223,9 +223,9 @@ button {
 .robot {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 0;
   height: 56px;
-  padding: 4px 12px;
+  padding: 4px 8px;
   border: 2px solid var(--borde);
   border-radius: 10px;
   background: white;
@@ -234,7 +234,7 @@ button {
 .robot.hablando { background: var(--amarillo); }
 .robot:disabled { cursor: default; }
 .robot:disabled svg { opacity: 0.35; }
-.robot.grande { height: 96px; padding: 8px 18px; }
+.robot.grande { height: 96px; padding: 8px 12px; }
 
 /* ---------- Tarjeta (Vocabulary) ---------- */
 
@@ -350,11 +350,10 @@ button {
 .opcion.correcta { background: var(--verde); border-color: var(--verde-borde); }
 .opcion.fallada { background: var(--rojo); border-color: var(--rojo-borde); }
 
-/* Listening: arriba la palabra y la flecha; debajo, el robot (izquierda) y las láminas (derecha) */
-.fila-solucion { align-self: stretch; display: flex; align-items: stretch; gap: 10px; }
+/* Listening: arriba la palabra; debajo, el robot (izquierda) y las láminas (derecha) */
 .solucion {
-  flex: 1;
-  min-width: 0;
+  align-self: stretch;
+  flex: none;
   height: calc(1.25em + 14px);
   padding: 4px 16px;
   border: 3px dashed var(--borde);
@@ -397,18 +396,6 @@ button {
   gap: 12px;
 }
 .lado-escucha .robot { flex: none; }
-/* La flecha tiene su sitio reservado: al aparecer no mueve la palabra */
-.boton.flecha-siguiente {
-  flex: none;
-  aspect-ratio: 1;
-  padding: 0;
-  font-size: clamp(26px, 4vw, 44px);
-  border-width: 3px;
-  border-radius: 14px;
-  box-shadow: 4px 5px 0 var(--sombra);
-  animation: desvelar 0.35s ease-out;
-}
-.boton.flecha-siguiente:disabled { visibility: hidden; animation: none; }
 @keyframes desvelar { from { transform: scale(0.6); } to { transform: scale(1); } }
 
 /* ---------- Demonstratives ---------- */
@@ -577,7 +564,8 @@ button {
 .arrastrable { position: relative; touch-action: pan-y; }
 .flecha-pista { display: none; }
 .tactil .solo-raton { display: none; }
-.tactil .flecha-pista {
+.tactil .flecha-pista,
+.vista.escucha .flecha-pista.derecha {  /* en Listening, también con ratón */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -596,8 +584,8 @@ button {
   z-index: 2;
 }
 .tactil .flecha-pista.izquierda { left: 0; }
-.tactil .flecha-pista.derecha { right: 0; }
-.tactil .flecha-pista.oculta { display: none; }
+.tactil .flecha-pista.derecha, .vista.escucha .flecha-pista.derecha { right: 0; }
+.tactil .flecha-pista.oculta, .vista.escucha .flecha-pista.oculta { display: none; }
 
 /* ---------- Pantallas estrechas (móvil en vertical) ---------- */
 

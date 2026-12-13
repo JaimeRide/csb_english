@@ -517,10 +517,10 @@ function svgRobot({animo = null, boca = false, carga = 0, adorno = null} = {}) {
     ${ojos}${bocaSvg}${adornoSvg}</svg>`;
 }
 
-const SVG_ALTAVOZ = `<svg viewBox="0 0 100 100" aria-hidden="true">
-  <path d="M10 38 H30 L55 16 V84 L30 62 H10 Z" fill="#111"/>
-  <path d="M66 34 Q76 50 66 66 M76 24 Q92 50 76 76 M86 14 Q106 50 86 86" fill="none" stroke="#111"
-        stroke-width="7" stroke-linecap="round"/></svg>`;
+// Mini-bocadillo en blanco que sale del robot (más estrecho que el antiguo altavoz)
+const SVG_BOCADILLO = `<svg viewBox="0 0 44 100" aria-hidden="true">
+  <path d="M8 14 H38 Q42 14 42 18 V42 Q42 46 38 46 H18 L4 58 L10 46 H8 Q4 46 4 42 V18 Q4 14 8 14 Z"
+        fill="white" stroke="#282828" stroke-width="3.5" stroke-linejoin="round"/></svg>`;
 
 /** Contador de ejercicios compartido por todos los robots; se vacía al cambiar de sección. */
 const carga = {hechos: 0, limite: EJERCICIOS_DESCANSO, robots: new Set(), alSobrecargar: null};
@@ -537,7 +537,7 @@ function vaciarCarga() {
   carga.robots.forEach(r => r.pintar());
 }
 
-/** Botón 🤖🔊: lee lo que devuelve texto(); mientras habla se pone amarillo y mueve la boca. */
+/** Botón 🤖💬: lee lo que devuelve texto(); mientras habla se pone amarillo y mueve la boca. */
 class Robot {
   constructor(texto, {grande = false, alTerminar = null} = {}) {
     this.texto = texto;
@@ -556,7 +556,7 @@ class Robot {
     // al acertar o fallar se queda con la boca abierta; si habla, la mueve
     const boca = this.hablando ? this.boca : this.animo === "feliz" || this.animo === "triste";
     this.el.innerHTML = svgRobot({animo: this.animo, boca,
-                                  carga: carga.hechos / carga.limite}) + SVG_ALTAVOZ;
+                                  carga: carga.hechos / carga.limite}) + SVG_BOCADILLO;
     this.el.classList.toggle("hablando", this.hablando);
   }
 
@@ -805,16 +805,13 @@ class VistaListening {
     this.hueco = crear("div", {class: "hueco"}, this.opciones);
     new ResizeObserver(() => this.redimensionar()).observe(this.hueco);
     this.solucion = crear("div", {class: "solucion"});
-    // Flecha para seguir, pegada a la palabra: así los ojos pasan sí o sí por ella (también en el móvil)
-    this.siguienteBtn = crear("button", {class: "boton flecha-siguiente", onclick: () => this.siguiente(),
-                                         "aria-label": "Next"}, "▶");
     this.arrastre = arrastre(this.hueco, this.opciones, {
       siguiente: () => this.siguiente(), puedeSiguiente: () => Boolean(this.elegida),
       anterior: null, puedeAnterior: () => false});
-    // Arriba, la palabra con la flecha de seguir a su derecha; a la izquierda, el robot (en medio);
-    // a la derecha, las tres láminas. Nada cambia de sitio al contestar.
-    this.el = crear("section", {class: "vista escucha"}, this.marcador,
-                    crear("div", {class: "fila-solucion"}, this.solucion, this.siguienteBtn),
+    // Arriba, la palabra; a la izquierda, el robot (en medio); a la derecha, las tres láminas.
+    // Para seguir, la flecha › del borde derecho (también con ratón) o arrastrar con el dedo.
+    // Nada cambia de sitio al contestar.
+    this.el = crear("section", {class: "vista escucha"}, this.marcador, this.solucion,
                     crear("div", {class: "cuerpo-escucha"},
                           crear("div", {class: "lado-escucha"}, this.robot.el), this.hueco));
   }
@@ -866,7 +863,6 @@ class VistaListening {
     this.solucion.textContent = respondida ? this.objetivo.nombre : "";
     this.solucion.classList.toggle("visible", respondida);
     this.ajustarSolucion();
-    this.siguienteBtn.disabled = !respondida;
     this.opciones.replaceChildren(...this.eleccion.map((t, i) => {
       const b = crear("button", {class: "opcion", onclick: () => this.elegir(t), "aria-label": String(i + 1)});
       if (!this.escuchada) {
