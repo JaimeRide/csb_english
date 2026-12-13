@@ -805,16 +805,17 @@ class VistaListening {
     this.hueco = crear("div", {class: "hueco"}, this.opciones);
     new ResizeObserver(() => this.redimensionar()).observe(this.hueco);
     this.solucion = crear("div", {class: "solucion"});
-    // Aquí también en el móvil: aparece encima del robot cuando ya se puede seguir
+    // Aquí también en el móvil: aparece debajo del robot cuando ya se puede seguir
     this.siguienteBtn = crear("button", {class: "boton fuerte siguiente", onclick: () => this.siguiente()}, "Next ▶");
     this.arrastre = arrastre(this.hueco, this.opciones, {
       siguiente: () => this.siguiente(), puedeSiguiente: () => Boolean(this.elegida),
       anterior: null, puedeAnterior: () => false});
-    // Arriba, la palabra; a la izquierda, las tres láminas; a la derecha abajo, el robot y encima
-    // Next. Nada cambia de sitio al contestar (el robot siempre está en el mismo punto).
+    // Arriba, la palabra; a la izquierda, el robot (en medio) con Next debajo; a la derecha, las
+    // tres láminas. Nada cambia de sitio al contestar (el robot siempre está en el mismo punto).
     this.el = crear("section", {class: "vista escucha"}, this.marcador, this.solucion,
-                    crear("div", {class: "cuerpo-escucha"}, this.hueco,
-                          crear("div", {class: "lado-escucha"}, this.siguienteBtn, this.robot.el)));
+                    crear("div", {class: "cuerpo-escucha"},
+                          crear("div", {class: "lado-escucha"}, this.robot.el, this.siguienteBtn),
+                          this.hueco));
   }
 
   entrar(tarjetas) {

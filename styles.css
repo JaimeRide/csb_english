@@ -350,7 +350,7 @@ button {
 .opcion.correcta { background: var(--verde); border-color: var(--verde-borde); }
 .opcion.fallada { background: var(--rojo); border-color: var(--rojo-borde); }
 
-/* Listening: arriba la palabra; debajo, las láminas (izquierda) y el robot con Next (derecha) */
+/* Listening: arriba la palabra; debajo, el robot con Next (izquierda) y las láminas (derecha) */
 .solucion {
   align-self: stretch;
   flex: none;
@@ -384,17 +384,19 @@ button {
   display: flex;
   gap: 12px;
 }
-.vista.escucha .hueco { justify-content: flex-start; }
+.vista.escucha .hueco { justify-content: flex-end; }
 .vista.escucha .opciones { flex-direction: column; gap: 10px; }
 .vista.escucha .flecha-pista { display: none; }
 .lado-escucha {
   flex: none;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: center;
   align-items: center;
   gap: 12px;
 }
+/* Contrapeso invisible arriba, del alto de Next, para que el robot quede justo en medio */
+.lado-escucha::before { content: ""; height: 64px; flex: none; }
 .lado-escucha .robot { flex: none; }
 /* Next no ocupa otro sitio al aparecer: solo se hace visible */
 .boton.siguiente { width: 100%; min-height: 64px; font-size: 22px; }
