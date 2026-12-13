@@ -1606,14 +1606,34 @@ const ADORNOS = {
     <rect x="40" y="21" width="8" height="7" fill="#6fb6e0" stroke="#b8a27a" stroke-width="1.5"/></svg>`],
   roca: [46, `<svg viewBox="0 0 44 26"><polygon points="2,24 8,10 18,4 30,6 40,14 42,24" fill="#c99a5b" stroke="#8a6332" stroke-width="2.5" stroke-linejoin="round"/>
     <path d="M14 12 L20 16 M28 10 L32 15" stroke="#a87b45" stroke-width="2" stroke-linecap="round"/></svg>`],
+  // Cementerio de noche (Unit 3)
+  lapida: [46, `<svg viewBox="0 0 40 48"><path d="M5 46 V18 a15 15 0 0 1 30 0 V46 Z" fill="#a9a9b3" stroke="#55556a" stroke-width="2.5"/>
+    <path d="M20 14 V30 M14 20 H26" stroke="#6d6d80" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1 46 H39" stroke="#3b2f52" stroke-width="3" stroke-linecap="round"/></svg>`],
+  cruz: [40, `<svg viewBox="0 0 34 50"><path d="M13 48 V20 H3 V12 H13 V2 H21 V12 H31 V20 H21 V48 Z" fill="#9b9ba6" stroke="#55556a" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M2 48 H32" stroke="#3b2f52" stroke-width="3" stroke-linecap="round"/></svg>`],
+  arbolSeco: [74, `<svg viewBox="0 0 60 64"><path d="M30 62 V36 M30 44 L16 30 M16 30 L8 32 M16 30 L14 18 M30 36 L44 22 M44 22 L54 24 M44 22 L42 10 M30 36 L28 14 M28 14 L22 6 M28 14 L34 4"
+    fill="none" stroke="#2a2036" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M30 62 V36" stroke="#2a2036" stroke-width="8" stroke-linecap="round"/></svg>`],
+  mausoleo: [84, `<svg viewBox="0 0 64 56"><polygon points="4,20 32,4 60,20" fill="#b9b9c4" stroke="#55556a" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="8" y="20" width="48" height="34" fill="#a3a3b0" stroke="#55556a" stroke-width="2.5"/>
+    <rect x="12" y="24" width="6" height="30" fill="#c4c4ce"/><rect x="46" y="24" width="6" height="30" fill="#c4c4ce"/>
+    <path d="M25 54 V38 a7 7 0 0 1 14 0 V54 Z" fill="#2a2036"/>
+    <path d="M28 14 H36 M32 10 V18" stroke="#6d6d80" stroke-width="2.5" stroke-linecap="round"/></svg>`],
+  fantasma: [52, `<svg viewBox="0 0 44 52"><path d="M4 48 V22 a18 18 0 0 1 36 0 V48 l-6 -5 -6 5 -6 -5 -6 5 -6 -5 Z" fill="white" fill-opacity="0.92" stroke="#c9c2e0" stroke-width="2"/>
+    <ellipse cx="16" cy="22" rx="3.5" ry="5" fill="#2a2036"/><ellipse cx="28" cy="22" rx="3.5" ry="5" fill="#2a2036"/>
+    <ellipse cx="22" cy="33" rx="4" ry="3" fill="#2a2036"/></svg>`],
 };
 
+const RIO = ["#5aa9dc", "#8fcdf2"];  // colores del río (borde y agua) si el paisaje no dice otros
 /** Cada unidad, su paisaje: color del suelo y del camino, y qué adornos salen */
 const TEMAS = {
   campo: {suelo: "#cfe6b4", camino: "#e9d3a6", rayas: "#fff6e0",
           adornos: ["arbol", "pino", "casa", "montana", "arbusto"]},
   desierto: {suelo: "#f3dc94", camino: "#d6a865", rayas: "#fbecc4",
              adornos: ["cactus", "cactus", "meseta", "casaBlanca", "roca"]},
+  cementerio: {suelo: "#4a3868", camino: "#6e5c8f", rayas: "#a796c8", rio: ["#2b5d7a", "#3f7d9c"], texto: "white",
+               adornos: ["lapida", "lapida", "cruz", "arbolSeco", "arbolSeco", "mausoleo", "fantasma"]},
 };
 
 /** Números al azar pero siempre los mismos para cada unidad: el mapa no cambia de una vez a otra. */
@@ -1669,8 +1689,8 @@ class VistaMapa {
     const ondas = rios.map(i => {
       const y = yRio(i);
       const d = `M-5 ${y} C15 ${y - 22} 25 ${y + 22} 45 ${y} S75 ${y - 22} 105 ${y}`;
-      return `<path d="${d}" fill="none" stroke="#5aa9dc" stroke-width="30" vector-effect="non-scaling-stroke"/>
-        <path d="${d}" fill="none" stroke="#8fcdf2" stroke-width="18" vector-effect="non-scaling-stroke"/>`;
+      return `<path d="${d}" fill="none" stroke="${(tema.rio || RIO)[0]}" stroke-width="30" vector-effect="non-scaling-stroke"/>
+        <path d="${d}" fill="none" stroke="${(tema.rio || RIO)[1]}" stroke-width="18" vector-effect="non-scaling-stroke"/>`;
     }).join("");
     this.camino.style.height = alto + "px";
     this.camino.innerHTML = `<svg class="sendero" viewBox="0 0 100 ${alto}" preserveAspectRatio="none" style="height:${alto}px">
@@ -1741,6 +1761,7 @@ class VistaMapa {
       trofeo.append(robot);
       actual = trofeo;
     }
+    trofeo.style.color = tema.texto || "";  // el total de estrellas, legible sobre el suelo
     trofeo.style.left = x + "%";
     trofeo.style.top = y + "px";
     this.camino.append(trofeo);
