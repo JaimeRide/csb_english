@@ -805,14 +805,16 @@ class VistaListening {
     this.hueco = crear("div", {class: "hueco"}, this.opciones);
     new ResizeObserver(() => this.redimensionar()).observe(this.hueco);
     this.solucion = crear("div", {class: "solucion"});
-    this.siguienteBtn = crear("button", {class: "boton fuerte solo-raton", onclick: () => this.siguiente()}, "Siguiente ▶");
+    // Aquí también en el móvil: aparece encima del robot cuando ya se puede seguir
+    this.siguienteBtn = crear("button", {class: "boton fuerte siguiente", onclick: () => this.siguiente()}, "Next ▶");
     this.arrastre = arrastre(this.hueco, this.opciones, {
       siguiente: () => this.siguiente(), puedeSiguiente: () => Boolean(this.elegida),
       anterior: null, puedeAnterior: () => false});
-    // La palabra se desvela pegada al robot, que es donde el niño está mirando y tocando
-    this.el = crear("section", {class: "vista"}, this.marcador,
-                    crear("div", {class: "fila-escucha"}, this.robot.el, this.solucion),
-                    this.hueco, this.siguienteBtn);
+    // Arriba, la palabra; a la izquierda, las tres láminas; a la derecha abajo, el robot y encima
+    // Next. Nada cambia de sitio al contestar (el robot siempre está en el mismo punto).
+    this.el = crear("section", {class: "vista escucha"}, this.marcador, this.solucion,
+                    crear("div", {class: "cuerpo-escucha"}, this.hueco,
+                          crear("div", {class: "lado-escucha"}, this.siguienteBtn, this.robot.el)));
   }
 
   entrar(tarjetas) {
@@ -881,7 +883,7 @@ class VistaListening {
     this.redimensionar();
   }
 
-  /** Letra lo más grande posible, pero sin partir ninguna palabra por la mitad. */
+  /** Letra lo más grande posible, en una sola línea que quepa en su recuadro. */
   ajustarSolucion() {
     const el = this.solucion;
     el.style.fontSize = "";

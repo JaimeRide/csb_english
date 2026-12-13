@@ -350,39 +350,55 @@ button {
 .opcion.correcta { background: var(--verde); border-color: var(--verde-borde); }
 .opcion.fallada { background: var(--rojo); border-color: var(--rojo-borde); }
 
-/* Listening: robot y palabra desvelada, juntos */
-.fila-escucha {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-}
-.fila-escucha .robot { flex: none; }
+/* Listening: arriba la palabra; debajo, las láminas (izquierda) y el robot con Next (derecha) */
 .solucion {
-  flex: 0 1 auto;
-  min-width: 0;
-  min-height: 1.3em;
-  padding: 4px 22px;
+  align-self: stretch;
+  flex: none;
+  height: calc(1.25em + 14px);
+  padding: 4px 16px;
   border: 3px dashed var(--borde);
   border-radius: 14px;
-  background: transparent;
-  font-size: clamp(30px, 5.5vw, 60px);
+  font-size: clamp(30px, 6vw, 64px);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
   text-align: center;
-  overflow-wrap: normal;
+  white-space: nowrap;
+  overflow: hidden;
   opacity: 0.35;
 }
-/* Hueco vacío del mismo tamaño mientras no se ha contestado, para que nada salte */
+/* Hueco vacío del mismo tamaño mientras no se ha contestado */
 .solucion:empty::before { content: "?"; }
+/* Mismo verde que la lámina acertada, para relacionarlos a la primera */
 .solucion.visible {
   opacity: 1;
   border-style: solid;
-  background: white;
+  border-color: var(--verde-borde);
+  background: var(--verde);
   box-shadow: 4px 5px 0 var(--sombra);
   animation: desvelar 0.35s ease-out;
 }
+.cuerpo-escucha {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  gap: 12px;
+}
+.vista.escucha .hueco { justify-content: flex-start; }
+.vista.escucha .opciones { flex-direction: column; gap: 10px; }
+.vista.escucha .flecha-pista { display: none; }
+.lado-escucha {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+.lado-escucha .robot { flex: none; }
+/* Next no ocupa otro sitio al aparecer: solo se hace visible */
+.boton.siguiente { width: 100%; min-height: 64px; font-size: 22px; }
+.boton.siguiente:disabled { visibility: hidden; }
 @keyframes desvelar { from { transform: scale(0.6); } to { transform: scale(1); } }
 
 /* ---------- Demonstratives ---------- */
@@ -589,8 +605,8 @@ button {
   .paso button { font-size: 16px; padding: 4px 10px; }
   .robot { height: 50px; }
   .robot.grande { height: 72px; }
-  .fila-escucha { gap: 10px; }
   .solucion { padding: 4px 12px; }
+  .cuerpo-escucha { gap: 8px; }
 }
 /* En el móvil, un margen abajo por si la barra del sistema de Android se pone encima
    sin avisar (env(safe-area-inset-bottom) a veces vale 0 aunque la barra tape) */
