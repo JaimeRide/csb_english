@@ -1383,10 +1383,10 @@ fondoMenu.addEventListener("click", () => abrirMenu(false));
 // Unidades: qué secciones de Grammar tienen y qué tipos de tarjetas van en su Vocabulary
 // (en el menú y, en este orden, en el mapa del modo juego)
 const UNIDADES = [
-  {nombre: "Unit 1", tipos: ["classroom", "color", "number"],
+  {nombre: "Unit 1", tema: "campo", tipos: ["classroom", "color", "number"],
    grammar: [...APARTADOS_DEMOSTRATIVOS.map(a => [a.clave, ["classroom"], a.nombre]),
              ["numeros", ["classroom"], "Numbers & plurals"]]},
-  {nombre: "Unit 2", tipos: ["body", "feeling"],
+  {nombre: "Unit 2", tema: "desierto", tipos: ["body", "feeling"],
    grammar: [...APARTADOS_CUERPO.map(a => [a.clave, ["body"], a.nombre]),
              ...APARTADOS_SER.map(a => [a.clave, ["feeling"], a.nombre]),
              ["tener", ["classroom", "body"], "Has got / hasn't got"],
@@ -1590,6 +1590,30 @@ const ADORNOS = {
   arbusto: [50, `<svg viewBox="0 0 40 26"><ellipse cx="12" cy="16" rx="11" ry="9" fill="#6bb35e" stroke="#3d7a35" stroke-width="2"/>
     <ellipse cx="27" cy="15" rx="12" ry="10" fill="#6bb35e" stroke="#3d7a35" stroke-width="2"/>
     <circle cx="24" cy="10" r="2.5" fill="#f28b82"/><circle cx="12" cy="12" r="2.5" fill="#ffd966"/></svg>`],
+  // Desierto (Unit 2)
+  cactus: [64, `<svg viewBox="0 0 44 58"><g fill="#5f9e4f" stroke="#3d6e33" stroke-width="2.5">
+    <rect x="3" y="16" width="9" height="22" rx="4.5"/><rect x="32" y="9" width="9" height="20" rx="4.5"/>
+    <rect x="3" y="30" width="16" height="8" rx="4"/><rect x="25" y="21" width="16" height="8" rx="4"/>
+    <rect x="16" y="3" width="12" height="53" rx="6"/></g>
+    <path d="M22 10 V50 M10 22 V32 M36 14 V24" stroke="#77b866" stroke-width="2" stroke-linecap="round"/></svg>`],
+  meseta: [104, `<svg viewBox="0 0 90 54"><polygon points="3,52 14,20 28,13 42,17 51,8 66,10 77,26 87,52" fill="#e6b54f" stroke="#a8742a" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M13 27 H76 M8 39 H81" stroke="#c98f35" stroke-width="2.5"/>
+    <polygon points="48,52 57,35 71,33 80,52" fill="#d49b3b" stroke="#a8742a" stroke-width="2.5" stroke-linejoin="round"/></svg>`],
+  casaBlanca: [80, `<svg viewBox="0 0 58 44"><rect x="5" y="13" width="48" height="29" fill="white" stroke="#b8a27a" stroke-width="2.5"/>
+    <rect x="2" y="8" width="54" height="7" rx="1.5" fill="#f6f1e6" stroke="#b8a27a" stroke-width="2.5"/>
+    <path d="M25 42 V31 a4.5 4.5 0 0 1 9 0 V42 Z" fill="#8b5a2b"/>
+    <rect x="11" y="21" width="8" height="7" fill="#6fb6e0" stroke="#b8a27a" stroke-width="1.5"/>
+    <rect x="40" y="21" width="8" height="7" fill="#6fb6e0" stroke="#b8a27a" stroke-width="1.5"/></svg>`],
+  roca: [46, `<svg viewBox="0 0 44 26"><polygon points="2,24 8,10 18,4 30,6 40,14 42,24" fill="#c99a5b" stroke="#8a6332" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M14 12 L20 16 M28 10 L32 15" stroke="#a87b45" stroke-width="2" stroke-linecap="round"/></svg>`],
+};
+
+/** Cada unidad, su paisaje: color del suelo y del camino, y qué adornos salen */
+const TEMAS = {
+  campo: {suelo: "#cfe6b4", camino: "#e9d3a6", rayas: "#fff6e0",
+          adornos: ["arbol", "pino", "casa", "montana", "arbusto"]},
+  desierto: {suelo: "#f3dc94", camino: "#d6a865", rayas: "#fbecc4",
+             adornos: ["cactus", "cactus", "meseta", "casaBlanca", "roca"]},
 };
 
 /** Números al azar pero siempre los mismos para cada unidad: el mapa no cambia de una vez a otra. */
@@ -1622,6 +1646,8 @@ class VistaMapa {
 
   entrar() {
     const {unidad, etapas} = juego;
+    const tema = TEMAS[unidad.tema] || TEMAS.campo;
+    this.el.style.background = tema.suelo;
     const paso = 120, arriba = 70, extraRio = 100;
     // Ríos: cruzan el mapa de lado a lado tras algunas etapas (cada 4), con más sitio para no tapar nada
     const rios = [];
@@ -1649,12 +1675,12 @@ class VistaMapa {
     this.camino.style.height = alto + "px";
     this.camino.innerHTML = `<svg class="sendero" viewBox="0 0 100 ${alto}" preserveAspectRatio="none" style="height:${alto}px">
       ${ondas}
-      <path d="${trazo}" fill="none" stroke="#e9d3a6" stroke-width="26" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-      <path d="${trazo}" fill="none" stroke="#fff6e0" stroke-width="4" stroke-dasharray="10 12" vector-effect="non-scaling-stroke"/></svg>`;
+      <path d="${trazo}" fill="none" stroke="${tema.camino}" stroke-width="26" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      <path d="${trazo}" fill="none" stroke="${tema.rayas}" stroke-width="4" stroke-dasharray="10 12" vector-effect="non-scaling-stroke"/></svg>`;
     // Adornos repartidos por el mapa sin tapar paradas, nombres, ríos ni otros adornos
     const ancho = this.camino.clientWidth || 390;
     const azar = azarFijo(UNIDADES.indexOf(unidad) * 1000 + 7);
-    const tipos = Object.keys(ADORNOS);
+    const tipos = tema.adornos;
     const ocupado = [  // cajas [izquierda, arriba, derecha, abajo] en px
       ...puntos.map(([x, y]) => [x * ancho / 100 - 70, y - 55, x * ancho / 100 + 70, y + 115]),
       ...rios.map(i => [-999, yRio(i) - 30, 9999, yRio(i) + 30]),
