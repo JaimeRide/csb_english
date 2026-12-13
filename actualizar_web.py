@@ -88,6 +88,38 @@ def clave_audio(texto):
     return "_".join(re.findall(r"[a-z]+", texto.lower()))
 
 
+# Unit 3, presente simple (igual que APARTADOS_RUTINA en app.js)
+SUJETOS_RUTINA = ["I", "You", "He", "She", "We", "They"]
+TERCERA = {"He", "She"}
+VERBOS_S = {"have": "has", "go": "goes", "do": "does", "watch": "watches"}
+ADVERBIOS = ["always", "sometimes", "never"]
+
+
+def frases_rutina(nombre, dias):
+    """De una rutina ("play football"): play/plays, don't/doesn't, Do/Does...? con respuesta corta,
+    On Mondays... y always/sometimes/never, con cada sujeto."""
+    v, _, resto = nombre.partition(" ")
+    frases = set()
+    for s in SUJETOS_RUTINA:
+        tercera = s in TERCERA
+        forma = VERBOS_S.get(v, v + "s") if tercera else v
+        frases.add(f"{s} {forma} {resto}")
+        frases.add(f"{s} {'doesn\'t' if tercera else 'don\'t'} {v} {resto}")
+        for d in dias:
+            frases.add(f"On {d}s {s} {forma} {resto}")
+        for adv in ADVERBIOS:
+            frases.add(f"{s} {adv} {forma} {resto}")
+        if s != "I":
+            pregunta = f"{'Does' if tercera else 'Do'} {s.lower()} {nombre}?"
+            quien = "I" if s == "You" else s.lower()
+            for si in (True, False):
+                aux = ("does" if si else "doesn't") if tercera else ("do" if si else "don't")
+                respuesta = f"{'Yes,' if si else 'No,'} {quien} {aux}"
+                frases.add(respuesta)
+                frases.add(f"{pregunta} {respuesta}")
+    return frases
+
+
 def textos_a_decir(tarjetas):
     """Todo lo que puede decir el robot: cada palabra, cada frase de los demostrativos,
     cada "número + objeto" de Numbers & plurals y cada frase de la Unit 2."""
@@ -128,6 +160,8 @@ def textos_a_decir(tarjetas):
                 textos.add(f"{sujeto} {negativo} {objeto}")
         if t["tipo"] == "body" and t["nombre"] in PARTES_CUERPO and t["nombre"] not in PARTES_ROBOT:
             textos.add(f"It hasn't got a {t['nombre']}")
+        if t["tipo"] == "routine":
+            textos |= frases_rutina(t["nombre"], [d["nombre"] for d in tarjetas if d["tipo"] == "day"])
         if t["tipo"] != "classroom":
             continue
         for demo, verbo, es_plural, _ in DEMOSTRATIVOS:
@@ -215,7 +249,8 @@ def main():
             else:
                 tarjetas.append({"tipo": tipo, "nombre": nombre, "archivo": archivo})
 
-    for icono in ("hand_up.png", "brush.png", "boy.png", "girl.png", "robot.png", "me.png", "you.png"):
+    for icono in ("hand_up.png", "brush.png", "boy.png", "girl.png", "robot.png", "me.png", "you.png",
+                  "we_boy.png", "we_girl.png"):
         shutil.copy2(TARJETAS / "icons" / icono, IMG / "icons" / icono)
 
     # Iconos de la app: el robot delante de la bandera del Reino Unido

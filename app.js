@@ -11,7 +11,8 @@ const EJERCICIOS_DESCANSO = 20;  // ejercicios hasta que el robot se sobrecarga 
 const EJERCICIOS_DESCANSO_JUEGO = 30;  // en el modo juego (Game), algo más: 3 etapas de 10
 // Nombre y orden de los tipos conocidos; los demás van al final tal cual
 const NOMBRES_TIPO = {color: "Colours", classroom: "Classroom", animal: "Animals",
-                      number: "Numbers", body: "Body", feeling: "Feelings", action: "Actions", food: "Food"};
+                      number: "Numbers", body: "Body", feeling: "Feelings", routine: "Routines", day: "Days",
+                      action: "Actions", food: "Food"};
 const SOLO_PLURAL = new Set(["scissors"]);  // nombres sin singular
 const PLURALES_IRREGULARES = {foot: "feet", tooth: "teeth"};  // igual que en tarjetas.py
 // Demostrativos: [palabra, verbo, plural, cerca]
@@ -52,13 +53,14 @@ const SUJETOS = {
   She: {dibujos: ["img/icons/girl.png"], verbo: "has got", personas: 1},
   It: {dibujos: ["img/icons/robot.png"], verbo: "has got", personas: 1,
        partes: ["eye", "ear", "mouth", "head", "arm", "hand", "leg", "foot", "elbow", "knee"]},
+  We: {dibujos: ["img/icons/we_boy.png", "img/icons/we_girl.png"], verbo: "have got", personas: 2},  // solo Unit 3
   They: {dibujos: ["img/icons/boy.png", "img/icons/girl.png"], verbo: "have got", personas: 2},
 };
 const TODOS_SUJETOS = ["I", "You", "He", "She", "It", "They"];
 // To be con Feelings ("I am happy", "They are tired"): verbo de cada sujeto y qué cara pone
 // (la del niño o la de la niña de cada tarjeta de Feelings; They, las dos). Sin It: el robot no tiene caras
 const SER = {I: "am", You: "are", He: "is", She: "is", They: "are"};
-const CARAS = {I: ["girl"], You: ["girl"], He: ["boy"], She: ["girl"], They: ["boy", "girl"]};
+const CARAS = {I: ["girl"], You: ["girl"], He: ["boy"], She: ["girl"], We: ["boy", "girl"], They: ["boy", "girl"]};
 // Negativas (Unit 2). Has got / hasn't got con los objetos de clase (con ✓ o ✗) y, con el robot,
 // las partes del cuerpo que no tiene. Is / isn't con las caras de Feelings
 const NO_TENER = {I: "haven't got", You: "haven't got", He: "hasn't got", She: "hasn't got",
@@ -155,7 +157,7 @@ const listas = new Map();  // src -> Image ya cargada (tras precargar todo)
 async function precargar() {
   const srcs = TARJETAS.flatMap(t => t.variantes || [t.archivo]).concat(
     ["img/icons/hand_up.png", "img/icons/brush.png", "img/icons/boy.png", "img/icons/girl.png", "img/icons/robot.png",
-     "img/icons/me.png", "img/icons/you.png"]);
+     "img/icons/me.png", "img/icons/you.png", "img/icons/we_boy.png", "img/icons/we_girl.png"]);
   await Promise.all(srcs.map(async s => listas.set(s, await cargar(s))));
 }
 
@@ -360,6 +362,7 @@ function componerSujeto(sujeto, archivos, {grande = false, marca = null} = {}) {
   ctx.restore();
   // Sin grande, siempre el tamaño de una rejilla de 2 x 2, para que una sola no salga gigante
   const n = archivos.length;
+  if (!n) return lienzo;  // solo el sujeto: las tarjetas las pone quien llama (Unit 3)
   const obj = listas.get(archivos[0]);  // todos del mismo tamaño
   const columnas = n > 2 ? 2 : 1, filas = Math.min(n, 2);
   const celdaW = W * 0.4 / (grande ? columnas : 2), celdaH = H * 0.86 / (grande ? filas : 2);
@@ -1095,6 +1098,123 @@ const serNoParaEstudiar = tarjetas => barajar([...tarjetas]).flatMap(t => {
   return [fraseSerNo(t, sujeto, true, tarjetas), fraseSerNo(t, sujeto, false, tarjetas)];
 });
 
+/* ---------- Grammar > Unit 3 (rutinas y días: presente simple) ---------- */
+
+const SUJETOS_RUTINA = ["I", "You", "He", "She", "We", "They"];
+const TERCERA = new Set(["He", "She"]);  // los que llevan -s: she plays, he goes
+const VERBOS_S = {have: "has", go: "goes", do: "does", watch: "watches"};  // igual que en actualizar_web.py
+const conS = v => VERBOS_S[v] || v + "s";
+const formaVerbo = (sujeto, v) => TERCERA.has(sujeto) ? conS(v) : v;
+const ADVERBIOS = ["always", "sometimes", "never"];
+const LABORABLES = ["Mo", "Tu", "We", "Th", "Fr"];
+
+/** Lo que hace el sujeto, dibujado a la izquierda, y a la derecha sus tarjetas (el día y la rutina)
+ * una encima de otra. marca: ✓ / ✗ en la rutina; semana: 5 casillas de lunes a viernes con ✓ / ✗. */
+function componerRutina(sujeto, archivos, {marca = null, semana = null} = {}) {
+  const lienzo = componerSujeto(sujeto, []);
+  const ctx = lienzo.getContext("2d");
+  const W = lienzo.width, H = lienzo.height;
+  const [ax0, ax1] = [W * 0.56, W * 0.97];
+  const [ay0, ay1] = [H * 0.06, H * (semana ? 0.72 : 0.94)];
+  const celdaH = (ay1 - ay0) / archivos.length;
+  archivos.forEach((src, i) => {
+    const img = listas.get(src);
+    const esc = Math.min((ax1 - ax0) * 0.9 / img.width, celdaH * 0.88 / img.height);
+    const [w, h] = [img.width * esc, img.height * esc];
+    const [x, y] = [(ax0 + ax1 - w) / 2, ay0 + i * celdaH + (celdaH - h) / 2];
+    tarjetita(ctx, img, x, y, w, h);
+    if (marca && i === archivos.length - 1) pintarMarca(ctx, x + w, y, Math.min(w, h) * 0.16, marca === "si");
+  });
+  if (semana) {
+    const n = LABORABLES.length, hueco = 8, cw = ((ax1 - ax0) - hueco * (n - 1)) / n;
+    const [y0, y1] = [H * 0.76, H * 0.95];
+    LABORABLES.forEach((d, i) => {
+      const x = ax0 + i * (cw + hueco);
+      ctx.fillStyle = "white";
+      ctx.strokeStyle = "#282828";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(x, y0, cw, y1 - y0, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#555";
+      ctx.font = "bold 18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(d, x + cw / 2, y0 + 22);
+      pintarMarca(ctx, x + cw / 2, y0 + (y1 - y0) * 0.66, Math.min(cw, y1 - y0) * 0.27, semana[i]);
+    });
+  }
+  return lienzo;
+}
+
+/** Datos comunes de una frase con rutina: el verbo y el resto ("play" + "football") y qué dibujo sale
+ * (el niño con He, la niña con I, You y She; uno de los dos con We y They). */
+function baseRutina(sujeto, t) {
+  const [v, ...resto] = t.nombre.split(" ");
+  return {sujeto, tarjeta: t, v, resto: resto.join(" "), archivo: cara(t, azar(CARAS[sujeto]))};
+}
+const rutinasDe = tarjetas => tarjetas.filter(t => t.tipo === "routine");
+
+/** Apartados de la Unit 3. Cada uno: frases(tarjetas) -> [{texto, correctas, opciones, pregunta?, dibujo()}]
+ * y los pasos que se eligen en la prueba. Los textos, igual que en actualizar_web.py (audios). */
+const APARTADOS_RUTINA = [
+  {clave: "plays", nombre: "Play / plays", tipos: ["routine"], pasos: [1],
+   // "She plays football": play o plays
+   frases: tarjetas => rutinasDe(tarjetas).flatMap(t => SUJETOS_RUTINA.map(s => {
+     const b = baseRutina(s, t);
+     const correctas = [s, formaVerbo(s, b.v), b.resto];
+     return {texto: correctas.join(" "), correctas, opciones: [[s], [b.v, conS(b.v)], [b.resto]],
+             dibujo: () => componerRutina(s, [b.archivo])};
+   }))},
+  {clave: "dontDoesnt", nombre: "Don't / doesn't", tipos: ["routine"], pasos: [1],
+   // ✓ "He plays football" / ✗ "He doesn't play football"
+   frases: tarjetas => rutinasDe(tarjetas).flatMap(t => SUJETOS_RUTINA.flatMap(s => [true, false].map(si => {
+     const b = baseRutina(s, t);
+     const verbo = si ? formaVerbo(s, b.v) : `${TERCERA.has(s) ? "doesn't" : "don't"} ${b.v}`;
+     const correctas = [s, verbo, b.resto];
+     return {texto: correctas.join(" "), correctas,
+             opciones: [[s], [b.v, conS(b.v), `don't ${b.v}`, `doesn't ${b.v}`], [b.resto]],
+             dibujo: () => componerRutina(s, [b.archivo], {marca: si ? "si" : "no"})};
+   })))},
+  {clave: "doDoes", nombre: "Do / does?", tipos: ["routine"], pasos: [0, 2],
+   // "Does she play football?" ✓ "Yes, she does" / ✗ "No, she doesn't" (a "you" se contesta con "I")
+   frases: tarjetas => rutinasDe(tarjetas).flatMap(t => SUJETOS_RUTINA.filter(s => s !== "I").flatMap(s =>
+     [true, false].map(si => {
+       const b = baseRutina(s, t);
+       const tercera = TERCERA.has(s);
+       const pregunta = `${tercera ? "Does" : "Do"} ${s.toLowerCase()} ${t.nombre}?`;
+       const quien = s === "You" ? "I" : s.toLowerCase();
+       const aux = tercera ? (si ? "does" : "doesn't") : (si ? "do" : "don't");
+       const correctas = [si ? "Yes," : "No,", quien, aux];
+       return {pregunta, texto: `${pregunta} ${correctas.join(" ")}`, correctas,
+               opciones: [["Yes,", "No,"], [quien], ["do", "does", "don't", "doesn't"]],
+               dibujo: () => componerRutina(s, [b.archivo], {marca: si ? "si" : "no"})};
+     })))},
+  {clave: "onDays", nombre: "On Mondays", tipos: ["routine", "day"], pasos: [0, 2],
+   // "On Mondays I play football": el día del calendario y play o plays
+   frases: tarjetas => {
+     const dias = tarjetas.filter(t => t.tipo === "day");
+     return rutinasDe(tarjetas).flatMap(t => SUJETOS_RUTINA.flatMap(s => dias.map(d => {
+       const b = baseRutina(s, t);
+       const correctas = [`On ${d.nombre}s`, s, formaVerbo(s, b.v), b.resto];
+       const otros = barajar(dias.filter(o => o !== d)).slice(0, 2);
+       const opcionesDia = [d, ...otros].sort((x, y) => dias.indexOf(x) - dias.indexOf(y)).map(o => `On ${o.nombre}s`);
+       return {texto: correctas.join(" "), correctas, opciones: [opcionesDia, [s], [b.v, conS(b.v)], [b.resto]],
+               dibujo: () => componerRutina(s, [d.archivo, b.archivo])};
+     })));
+   }},
+  {clave: "frecuencia", nombre: "Always / sometimes / never", tipos: ["routine"], pasos: [1, 2],
+   // Lunes a viernes: todo ✓ = always, alguno = sometimes, ninguno = never
+   frases: tarjetas => rutinasDe(tarjetas).flatMap(t => SUJETOS_RUTINA.flatMap(s => ADVERBIOS.map(adv => {
+     const b = baseRutina(s, t);
+     const algunos = barajar([true, true, false, false, Math.random() < 0.5]);
+     const semana = adv === "always" ? Array(5).fill(true) : adv === "never" ? Array(5).fill(false) : algunos;
+     const correctas = [s, adv, formaVerbo(s, b.v), b.resto];
+     return {texto: correctas.join(" "), correctas, opciones: [[s], ADVERBIOS, [b.v, conS(b.v)], [b.resto]],
+             dibujo: () => componerRutina(s, [b.archivo], {semana})};
+   })))},
+];
+
 /** Prueba de Grammar: construir la frase por pasos y comprobarla con el robot.
  * config: {nuevo(tarjetas, estado) -> {opciones, correctas, lienzo}} y, o bien pasos (fijos),
  * o bien niveles + clave (se elige el nivel al entrar y se recuerda con esa clave). */
@@ -1369,6 +1489,17 @@ vistas.tenerPrueba = new VistaFrasePrueba({pasos: [1], nuevo: nuevoTener});
 vistas.serNoEstudio = new VistaVocabulario({preparar: serNoParaEstudiar, dibujo: dibujoSer,
   texto: f => f.respuesta, proporcion: 1.25, clase: "tarjeta-frase"});
 vistas.serNoPrueba = new VistaFrasePrueba({pasos: [1], nuevo: nuevoSerNo});
+// Cada apartado de la Unit 3: estudiar sus frases (barajadas) y la prueba
+for (const apartado of APARTADOS_RUTINA) {
+  vistas[apartado.clave + "Estudio"] = new VistaVocabulario({
+    preparar: tarjetas => barajar(apartado.frases(tarjetas)),
+    dibujo: f => f.dibujo(), texto: f => f.texto, proporcion: 1.25, clase: "tarjeta-frase"});
+  vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({pasos: apartado.pasos, nuevo: (tarjetas, estado) => {
+    if (!estado.frases || !estado.frases.length) estado.frases = barajar(apartado.frases(tarjetas));
+    const f = estado.frases.pop();
+    return {opciones: f.opciones, correctas: f.correctas, pregunta: f.pregunta, lienzo: f.dibujo()};
+  }});
+}
 let vistaActual = null;
 
 const menu = document.getElementById("menu");
@@ -1391,6 +1522,8 @@ const UNIDADES = [
              ...APARTADOS_SER.map(a => [a.clave, ["feeling"], a.nombre]),
              ["tener", ["classroom", "body"], "Has got / hasn't got"],
              ["serNo", ["feeling"], "Is / isn't"]]},
+  {nombre: "Unit 3", tema: "cementerio", tipos: ["routine", "day"],
+   grammar: APARTADOS_RUTINA.map(a => [a.clave, a.tipos, a.nombre])},
 ];
 const conTarjetas = tipos => tipos.filter(t => TARJETAS.some(c => c.tipo === t));
 
@@ -1462,7 +1595,7 @@ const SVG_BANDERA = (() => {
 // Modos de cada sección: [vista, icono, nombre]; el primero es con el que se abre
 const MODOS = {
   vocab: [["vocab", SVG_LIBRO, "Estudiar"], ["listen", SVG_BANDERA, "Prueba de listening"]],
-  ...Object.fromEntries([...APARTADOS_DEMOSTRATIVOS, ...APARTADOS_CUERPO, ...APARTADOS_SER, {clave: "tener"}, {clave: "serNo"}].map(({clave}) =>
+  ...Object.fromEntries([...APARTADOS_DEMOSTRATIVOS, ...APARTADOS_CUERPO, ...APARTADOS_SER, ...APARTADOS_RUTINA, {clave: "tener"}, {clave: "serNo"}].map(({clave}) =>
     [clave, [[clave + "Estudio", SVG_LIBRO, "Estudiar"], [clave + "Prueba", SVG_BANDERA, "Prueba"]]])),
   numeros: [["numerosEstudio", SVG_LIBRO, "Estudiar"], ["numerosPrueba", SVG_BANDERA, "Prueba"]],
 };
@@ -1676,7 +1809,7 @@ class VistaMapa {
     let yy = arriba;
     for (let i = 0; i <= etapas.length; i++) {
       puntos.push([50 + 24 * Math.sin(i * Math.PI / 2), yy]);
-      yy += paso + (rios.includes(i) ? extraRio : 0);
+      yy += paso + (rios.includes(i) ? extraRio : 0) + (i === etapas.length - 1 ? 40 : 0);  // el trofeo, algo más abajo
     }
     const alto = puntos[etapas.length][1] + 90;
     const tramo = i => {  // curva del camino de la etapa i-1 a la i: [x0, y0, x1, y1] y sus puntos de control
