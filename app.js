@@ -1411,6 +1411,7 @@ function mostrarSelector(alElegir) {
     fondo.remove();
     voz.robot = robot.voz;
     try { localStorage.setItem("robot", robot.voz); } catch { /* sin almacenamiento: no pasa nada */ }
+    guardarVoz(robot.voz);
     hablar("Hello!", () => {});
     if (alElegir) alElegir();
   };
@@ -2013,6 +2014,13 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
     if (habiaVersion) location.reload();
   });
   navigator.serviceWorker.register("sw.js").then(r => r.update());
-  // Que baje en segundo plano los audios que aún no tenga guardados
-  navigator.serviceWorker.ready.then(r => r.active && r.active.postMessage("completar"));
+  // Que baje en segundo plano los audios de la voz del último robot elegido
+  guardarVoz(voz.robot);
+}
+
+/** Pide al service worker que guarde (en segundo plano) los audios de una voz que aún no tenga.
+ * Mientras tanto, los audios que falten se oyen igual, pidiéndolos a internet. */
+function guardarVoz(nombre) {
+  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  navigator.serviceWorker.ready.then(r => r.active && r.active.postMessage({completar: nombre}));
 }

@@ -1,11 +1,11 @@
 // Generado por actualizar_web.py: no editar a mano
-const CACHE = "ingles-18e82360a2";
+const CACHE = "ingles-47f61ecae6";
 // archivo -> huella de su contenido; en la caché se guarda como "archivo?v=huella"
 const ARCHIVOS = {
  "./": "aeb962bf73",
  "index.html": "aeb962bf73",
  "styles.css": "f5c1575f0f",
- "app.js": "a0b7764837",
+ "app.js": "32311c567a",
  "manifest.webmanifest": "3e81c92882",
  "img/app-192.png": "09df50f606",
  "img/app-512.png": "3031a6ffaa",
@@ -2670,7 +2670,7 @@ const ARCHIVOS = {
  "audio/alan/you_sometimes_watch_television.ogg": "b5f285b02a",
  "audio/alan/you_wake_up.ogg": "5157115538",
  "audio/alan/you_watch_television.ogg": "7f2b86ff94",
- "data.js": "3316776c58"
+ "data.js": "05bc7d61e0"
 };
 const EN_PARALELO = 8;
 // Sin esto no se puede abrir la versión nueva; los audios se bajan después, en segundo plano
@@ -2712,16 +2712,19 @@ self.addEventListener("activate", e => {
     .then(() => self.clients.claim()));
 });
 
-// Bajar los audios que faltan (la app lo pide cada vez que se abre, así que si se corta, sigue luego)
-let completando = null;
-function completar() {
-  completando ||= caches.open(CACHE)
-    .then(cache => enParalelo(Object.entries(ARCHIVOS), x => guardar(cache, x, false).catch(() => {})))
-    .finally(() => { completando = null; });
-  return completando;
+// Bajar los audios que faltan de una voz (solo la del robot elegido; la app lo pide cada vez
+// que se abre o se cambia de robot, así que si se corta, sigue luego)
+const completando = {};
+function completar(voz) {
+  const deEsaVoz = Object.entries(ARCHIVOS).filter(([a]) => a.startsWith(`audio/${voz}/`));
+  completando[voz] ||= caches.open(CACHE)
+    .then(cache => enParalelo(deEsaVoz, x => guardar(cache, x, false).catch(() => {})))
+    .finally(() => { delete completando[voz]; });
+  return completando[voz];
 }
 self.addEventListener("message", e => {
-  if (e.data === "completar") e.waitUntil(completar());
+  const voz = e.data && e.data.completar;
+  if (typeof voz === "string" && /^[a-z]+$/.test(voz)) e.waitUntil(completar(voz));
 });
 
 self.addEventListener("fetch", e => {

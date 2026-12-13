@@ -327,16 +327,19 @@ self.addEventListener("activate", e => {{
     .then(() => self.clients.claim()));
 }});
 
-// Bajar los audios que faltan (la app lo pide cada vez que se abre, así que si se corta, sigue luego)
-let completando = null;
-function completar() {{
-  completando ||= caches.open(CACHE)
-    .then(cache => enParalelo(Object.entries(ARCHIVOS), x => guardar(cache, x, false).catch(() => {{}})))
-    .finally(() => {{ completando = null; }});
-  return completando;
+// Bajar los audios que faltan de una voz (solo la del robot elegido; la app lo pide cada vez
+// que se abre o se cambia de robot, así que si se corta, sigue luego)
+const completando = {{}};
+function completar(voz) {{
+  const deEsaVoz = Object.entries(ARCHIVOS).filter(([a]) => a.startsWith(`audio/${{voz}}/`));
+  completando[voz] ||= caches.open(CACHE)
+    .then(cache => enParalelo(deEsaVoz, x => guardar(cache, x, false).catch(() => {{}})))
+    .finally(() => {{ delete completando[voz]; }});
+  return completando[voz];
 }}
 self.addEventListener("message", e => {{
-  if (e.data === "completar") e.waitUntil(completar());
+  const voz = e.data && e.data.completar;
+  if (typeof voz === "string" && /^[a-z]+$/.test(voz)) e.waitUntil(completar(voz));
 }});
 
 self.addEventListener("fetch", e => {{
