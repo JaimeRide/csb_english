@@ -2013,4 +2013,6 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
     if (habiaVersion) location.reload();
   });
   navigator.serviceWorker.register("sw.js").then(r => r.update());
+  // Que baje en segundo plano los audios que aún no tenga guardados
+  navigator.serviceWorker.ready.then(r => r.active && r.active.postMessage("completar"));
 }

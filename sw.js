@@ -1,11 +1,11 @@
 // Generado por actualizar_web.py: no editar a mano
-const CACHE = "ingles-2c9043181a";
+const CACHE = "ingles-18e82360a2";
 // archivo -> huella de su contenido; en la caché se guarda como "archivo?v=huella"
 const ARCHIVOS = {
  "./": "aeb962bf73",
  "index.html": "aeb962bf73",
  "styles.css": "f5c1575f0f",
- "app.js": "cfc14f6677",
+ "app.js": "a0b7764837",
  "manifest.webmanifest": "3e81c92882",
  "img/app-192.png": "09df50f606",
  "img/app-512.png": "3031a6ffaa",
@@ -2670,30 +2670,39 @@ const ARCHIVOS = {
  "audio/alan/you_sometimes_watch_television.ogg": "b5f285b02a",
  "audio/alan/you_wake_up.ogg": "5157115538",
  "audio/alan/you_watch_television.ogg": "7f2b86ff94",
- "data.js": "b11949a918"
+ "data.js": "3316776c58"
 };
 const EN_PARALELO = 8;
+// Sin esto no se puede abrir la versión nueva; los audios se bajan después, en segundo plano
+const esencial = archivo => !archivo.startsWith("audio/");
 
-/** Lo que no ha cambiado se copia de la versión anterior; lo nuevo, del servidor
- * (cache: "reload": no de la caché del navegador, que podría ser la versión vieja). */
-async function guardar(cache, [archivo, huella]) {
+/** Guarda un archivo en la caché nueva: si no ha cambiado, lo copia de la versión anterior;
+ * si no, lo baja del servidor (cache: "reload": no de la caché del navegador, que podría ser vieja). */
+async function guardar(cache, [archivo, huella], soloCopiar) {
   const clave = `${archivo}?v=${huella}`;
+  if (await cache.match(clave)) return;
   let r = await caches.match(clave);
   if (!r) {
+    if (soloCopiar) return;
     r = await fetch(new Request(clave, {cache: "reload"}));
     if (!r.ok) throw new Error(`${clave}: ${r.status}`);
   }
   await cache.put(clave, r);
 }
 
+async function enParalelo(lista, tarea) {
+  const pendientes = [...lista];
+  const trabajador = async () => {
+    while (pendientes.length) await tarea(pendientes.pop());
+  };
+  await Promise.all(Array.from({length: EN_PARALELO}, trabajador));
+}
+
+// Instalar es rápido: baja lo esencial que ha cambiado y copia lo que ya había (audios incluidos)
 self.addEventListener("install", e => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    const pendientes = Object.entries(ARCHIVOS);
-    const trabajador = async () => {
-      while (pendientes.length) await guardar(cache, pendientes.pop());
-    };
-    await Promise.all(Array.from({length: EN_PARALELO}, trabajador));
+    await enParalelo(Object.entries(ARCHIVOS), x => guardar(cache, x, !esencial(x[0])));
     await self.skipWaiting();
   })());
 });
@@ -2702,6 +2711,19 @@ self.addEventListener("activate", e => {
     .then(claves => Promise.all(claves.filter(k => k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+
+// Bajar los audios que faltan (la app lo pide cada vez que se abre, así que si se corta, sigue luego)
+let completando = null;
+function completar() {
+  completando ||= caches.open(CACHE)
+    .then(cache => enParalelo(Object.entries(ARCHIVOS), x => guardar(cache, x, false).catch(() => {})))
+    .finally(() => { completando = null; });
+  return completando;
+}
+self.addEventListener("message", e => {
+  if (e.data === "completar") e.waitUntil(completar());
+});
+
 self.addEventListener("fetch", e => {
   e.respondWith(caches.open(CACHE)
     .then(c => c.match(e.request, {ignoreSearch: true}))

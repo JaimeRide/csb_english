@@ -288,27 +288,36 @@ const CACHE = "ingles-{version}";
 // archivo -> huella de su contenido; en la caché se guarda como "archivo?v=huella"
 const ARCHIVOS = {json.dumps(huellas, indent=1)};
 const EN_PARALELO = 8;
+// Sin esto no se puede abrir la versión nueva; los audios se bajan después, en segundo plano
+const esencial = archivo => !archivo.startsWith("audio/");
 
-/** Lo que no ha cambiado se copia de la versión anterior; lo nuevo, del servidor
- * (cache: "reload": no de la caché del navegador, que podría ser la versión vieja). */
-async function guardar(cache, [archivo, huella]) {{
+/** Guarda un archivo en la caché nueva: si no ha cambiado, lo copia de la versión anterior;
+ * si no, lo baja del servidor (cache: "reload": no de la caché del navegador, que podría ser vieja). */
+async function guardar(cache, [archivo, huella], soloCopiar) {{
   const clave = `${{archivo}}?v=${{huella}}`;
+  if (await cache.match(clave)) return;
   let r = await caches.match(clave);
   if (!r) {{
+    if (soloCopiar) return;
     r = await fetch(new Request(clave, {{cache: "reload"}}));
     if (!r.ok) throw new Error(`${{clave}}: ${{r.status}}`);
   }}
   await cache.put(clave, r);
 }}
 
+async function enParalelo(lista, tarea) {{
+  const pendientes = [...lista];
+  const trabajador = async () => {{
+    while (pendientes.length) await tarea(pendientes.pop());
+  }};
+  await Promise.all(Array.from({{length: EN_PARALELO}}, trabajador));
+}}
+
+// Instalar es rápido: baja lo esencial que ha cambiado y copia lo que ya había (audios incluidos)
 self.addEventListener("install", e => {{
   e.waitUntil((async () => {{
     const cache = await caches.open(CACHE);
-    const pendientes = Object.entries(ARCHIVOS);
-    const trabajador = async () => {{
-      while (pendientes.length) await guardar(cache, pendientes.pop());
-    }};
-    await Promise.all(Array.from({{length: EN_PARALELO}}, trabajador));
+    await enParalelo(Object.entries(ARCHIVOS), x => guardar(cache, x, !esencial(x[0])));
     await self.skipWaiting();
   }})());
 }});
@@ -317,6 +326,19 @@ self.addEventListener("activate", e => {{
     .then(claves => Promise.all(claves.filter(k => k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 }});
+
+// Bajar los audios que faltan (la app lo pide cada vez que se abre, así que si se corta, sigue luego)
+let completando = null;
+function completar() {{
+  completando ||= caches.open(CACHE)
+    .then(cache => enParalelo(Object.entries(ARCHIVOS), x => guardar(cache, x, false).catch(() => {{}})))
+    .finally(() => {{ completando = null; }});
+  return completando;
+}}
+self.addEventListener("message", e => {{
+  if (e.data === "completar") e.waitUntil(completar());
+}});
+
 self.addEventListener("fetch", e => {{
   e.respondWith(caches.open(CACHE)
     .then(c => c.match(e.request, {{ignoreSearch: true}}))
