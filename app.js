@@ -1780,7 +1780,8 @@ const TEMAS = {
           adornos: ["arbol", "pino", "casa", "montana", "arbusto"]},
   desierto: {suelo: "#f3dc94", camino: "#d6a865", rayas: "#fbecc4",
              adornos: ["cactus", "cactus", "meseta", "casaBlanca", "roca"]},
-  cementerio: {suelo: "#4a3868", camino: "#6e5c8f", rayas: "#a796c8", rio: ["#2b5d7a", "#3f7d9c"], texto: "white",
+  // en vez de ríos, vallas de hierro negro con un hueco por donde pasa el camino
+  cementerio: {suelo: "#4a3868", camino: "#6e5c8f", rayas: "#a796c8", valla: true, texto: "white",
                adornos: ["lapida", "lapida", "cruz", "arbolSeco", "arbolSeco", "mausoleo", "fantasma"]},
 };
 
@@ -1834,7 +1835,7 @@ class VistaMapa {
     const trazo = puntos.map(([x, y], i) => i === 0 ? `M${x} ${y}` : `C${tramo(i).slice(2).join(" ")}`).join(" ");
     // El río pasa justo por debajo del nombre de la etapa; el camino lo cruza por encima
     const yRio = i => puntos[i][1] + paso + 28;
-    const ondas = rios.map(i => {
+    const ondas = tema.valla ? "" : rios.map(i => {
       const y = yRio(i);
       const d = `M-5 ${y} C15 ${y - 22} 25 ${y + 22} 45 ${y} S75 ${y - 22} 105 ${y}`;
       return `<path d="${d}" fill="none" stroke="${(tema.rio || RIO)[0]}" stroke-width="30" vector-effect="non-scaling-stroke"/>
@@ -1845,6 +1846,26 @@ class VistaMapa {
       ${ondas}
       <path d="${trazo}" fill="none" stroke="${tema.camino}" stroke-width="26" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       <path d="${trazo}" fill="none" stroke="${tema.rayas}" stroke-width="4" stroke-dasharray="10 12" vector-effect="non-scaling-stroke"/></svg>`;
+    if (tema.valla) {
+      // x (en %) por donde el camino de la etapa i a la i+1 cruza la altura de la valla
+      const cruce = i => {
+        const [x0, y0, cx0, cy0, cx1, cy1, x1, y1] = tramo(i + 1);
+        const bezier = (p0, p1, p2, p3, t) => ((1 - t) ** 3) * p0 + 3 * ((1 - t) ** 2) * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3;
+        let a = 0, b = 1;
+        for (let n = 0; n < 30; n++) {
+          const t = (a + b) / 2;
+          if (bezier(y0, cy0, cy1, y1, t) < yRio(i)) a = t; else b = t;
+        }
+        return bezier(x0, cx0, cx1, x1, a);
+      };
+      for (const i of rios) {
+        const x = cruce(i), y = yRio(i);
+        const izq = crear("div", {class: "valla izq"}), der = crear("div", {class: "valla der"});
+        izq.style.cssText = `top:${y}px; left:0; width:calc(${x}% - 30px)`;
+        der.style.cssText = `top:${y}px; left:calc(${x}% + 30px); right:0`;
+        this.camino.append(izq, der);
+      }
+    }
     // Adornos repartidos por el mapa sin tapar paradas, nombres, ríos ni otros adornos
     const ancho = this.camino.clientWidth || 390;
     const azar = azarFijo(UNIDADES.indexOf(unidad) * 1000 + 7);
