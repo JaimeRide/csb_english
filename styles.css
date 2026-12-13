@@ -350,11 +350,40 @@ button {
 .opcion.correcta { background: var(--verde); border-color: var(--verde-borde); }
 .opcion.fallada { background: var(--rojo); border-color: var(--rojo-borde); }
 
-.solucion {
-  min-height: 1.3em;
-  font-size: 28px;
-  font-weight: 700;
+/* Listening: robot y palabra desvelada, juntos */
+.fila-escucha {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
 }
+.fila-escucha .robot { flex: none; }
+.solucion {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 1.3em;
+  padding: 4px 22px;
+  border: 3px dashed var(--borde);
+  border-radius: 14px;
+  background: transparent;
+  font-size: clamp(30px, 5.5vw, 60px);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: normal;
+  opacity: 0.35;
+}
+/* Hueco vacío del mismo tamaño mientras no se ha contestado, para que nada salte */
+.solucion:empty::before { content: "?"; }
+.solucion.visible {
+  opacity: 1;
+  border-style: solid;
+  background: white;
+  box-shadow: 4px 5px 0 var(--sombra);
+  animation: desvelar 0.35s ease-out;
+}
+@keyframes desvelar { from { transform: scale(0.6); } to { transform: scale(1); } }
 
 /* ---------- Demonstratives ---------- */
 
@@ -560,6 +589,8 @@ button {
   .paso button { font-size: 16px; padding: 4px 10px; }
   .robot { height: 50px; }
   .robot.grande { height: 72px; }
+  .fila-escucha { gap: 10px; }
+  .solucion { padding: 4px 12px; }
 }
 /* En el móvil, un margen abajo por si la barra del sistema de Android se pone encima
    sin avisar (env(safe-area-inset-bottom) a veces vale 0 aunque la barra tape) */
