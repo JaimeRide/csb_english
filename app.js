@@ -805,17 +805,18 @@ class VistaListening {
     this.hueco = crear("div", {class: "hueco"}, this.opciones);
     new ResizeObserver(() => this.redimensionar()).observe(this.hueco);
     this.solucion = crear("div", {class: "solucion"});
-    // Aquí también en el móvil: aparece debajo del robot cuando ya se puede seguir
-    this.siguienteBtn = crear("button", {class: "boton fuerte siguiente", onclick: () => this.siguiente()}, "Next ▶");
+    // Flecha para seguir, pegada a la palabra: así los ojos pasan sí o sí por ella (también en el móvil)
+    this.siguienteBtn = crear("button", {class: "boton flecha-siguiente", onclick: () => this.siguiente(),
+                                         "aria-label": "Next"}, "▶");
     this.arrastre = arrastre(this.hueco, this.opciones, {
       siguiente: () => this.siguiente(), puedeSiguiente: () => Boolean(this.elegida),
       anterior: null, puedeAnterior: () => false});
-    // Arriba, la palabra; a la izquierda, el robot (en medio) con Next debajo; a la derecha, las
-    // tres láminas. Nada cambia de sitio al contestar (el robot siempre está en el mismo punto).
-    this.el = crear("section", {class: "vista escucha"}, this.marcador, this.solucion,
+    // Arriba, la palabra con la flecha de seguir a su derecha; a la izquierda, el robot (en medio);
+    // a la derecha, las tres láminas. Nada cambia de sitio al contestar.
+    this.el = crear("section", {class: "vista escucha"}, this.marcador,
+                    crear("div", {class: "fila-solucion"}, this.solucion, this.siguienteBtn),
                     crear("div", {class: "cuerpo-escucha"},
-                          crear("div", {class: "lado-escucha"}, this.robot.el, this.siguienteBtn),
-                          this.hueco));
+                          crear("div", {class: "lado-escucha"}, this.robot.el), this.hueco));
   }
 
   entrar(tarjetas) {
