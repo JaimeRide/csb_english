@@ -2194,6 +2194,23 @@ document.addEventListener("keydown", e => {
   }
 });
 
+/* El alto de la app, medido a mano: en la app instalada de Android, a veces 100dvh vale más que lo que
+ * de verdad se ve (al volver de segundo plano, p. ej.) y lo de abajo (el robot de Reading) queda cortado.
+ * Se usa la medida más pequeña de las que da el navegador. */
+function ajustarAlto() {
+  const medidas = [innerHeight, document.documentElement.clientHeight];
+  if (window.visualViewport) medidas.push(visualViewport.height);
+  const alto = Math.min(...medidas.filter(m => m > 100));
+  if (Number.isFinite(alto)) document.body.style.height = Math.round(alto) + "px";
+}
+ajustarAlto();
+for (const evento of ["resize", "orientationchange", "pageshow"]) addEventListener(evento, ajustarAlto);
+if (window.visualViewport) visualViewport.addEventListener("resize", ajustarAlto);
+document.addEventListener("visibilitychange", () => {
+  ajustarAlto();
+  setTimeout(ajustarAlto, 300);  // al volver a la app, las medidas a veces tardan en ponerse bien
+});
+
 precargar().then(() => {
   construirMenu();
   // Primero se elige robot; después, como no hay nada elegido, se enseña el menú

@@ -644,7 +644,7 @@ button {
   border: 3px dashed transparent;
   border-radius: 14px;
 }
-.palabra { display: flex; gap: 6px; }
+.casillas .palabra { display: flex; gap: 6px; }
 .casilla {
   width: var(--casilla, 48px);
   height: calc(var(--casilla, 48px) * 1.25);
