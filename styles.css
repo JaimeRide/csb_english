@@ -712,3 +712,35 @@ button {
   20%, 60% { transform: translateX(-6px); }
   40%, 80% { transform: translateX(6px); }
 }
+
+/* ---------- Game: elegir las etapas del mapa ---------- */
+
+.modal.etapas-juego { position: relative; max-height: 90vh; padding: 20px 24px; gap: 12px; width: min(460px, 92vw); box-sizing: border-box; }
+.modal .titulo-modal { font-size: 22px; font-weight: 700; }
+.modal .o-bien { font-size: 16px; color: #555; }
+.boton.seguir { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.boton.seguir span { font-size: 15px; font-weight: 400; }
+.modal.etapas-juego > * { flex: none; }  /* solo la lista se encoge (y se desplaza) si no cabe */
+.modal.etapas-juego > .lista-etapas { flex: 0 1 auto; }
+.lista-etapas {
+  align-self: stretch;
+  min-height: 80px;
+  overflow-y: auto;
+  border: 2px solid var(--borde);
+  border-radius: 10px;
+  text-align: left;
+}
+.lista-etapas label { display: flex; align-items: center; gap: 10px; padding: 7px 12px; font-size: 16px; cursor: pointer; }
+.lista-etapas label + label { border-top: 1px solid #eee; }
+.lista-etapas input { width: 22px; height: 22px; flex: none; accent-color: #3d8b40; }
+.modal .boton.pequeno { font-size: 16px; padding: 6px 14px; }
+.modal .boton:disabled { opacity: 0.5; }
+.cerrar-modal {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  border: none;
+  background: none;
+  font-size: 22px;
+  color: #777;
+}

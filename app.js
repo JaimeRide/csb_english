@@ -2104,15 +2104,72 @@ class VistaMapa {
 const mapa = new VistaMapa();
 
 /** Empieza el juego de una unidad desde el menú: el robot, vacío y con más aguante (30). */
+/** Al entrar en el Game de una unidad se eligen las etapas del mapa (todas marcadas al principio)
+ * o se sigue con la última partida (mismas etapas, el robot donde se quedó). */
 function entrarJuego(unidad, boton) {
   callar();
-  carga.limite = EJERCICIOS_DESCANSO_JUEGO;
-  vaciarCarga();
-  menu.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b === boton));
-  juego.unidad = unidad;
-  juego.etapas = etapasDe(unidad);
-  mostrarMapa();
   abrirMenu(false);
+  const todas = etapasDe(unidad);
+  const claveSeleccion = claveJuego(unidad, "seleccion");
+  let guardada = null;
+  try { guardada = JSON.parse(leerJuego(claveSeleccion, "null")); } catch { /* estropeada: como si no hubiera */ }
+  // de antes de poder elegir: si ya se había jugado, la partida era con todas las etapas
+  if (!guardada && leerJuego(claveJuego(unidad, "ultima"), null) !== null) guardada = todas.map(e => e.clave);
+  const etapasDeGuardada = guardada && todas.filter(e => guardada.includes(e.clave));
+
+  const empezar = (etapas, nueva) => {
+    cerrar();
+    if (nueva) {
+      guardarJuego(claveSeleccion, JSON.stringify(etapas.map(e => e.clave)));
+      guardarJuego(claveJuego(unidad, "ultima"), 0);
+    }
+    carga.limite = EJERCICIOS_DESCANSO_JUEGO;
+    vaciarCarga();
+    menu.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b === boton));
+    juego.unidad = unidad;
+    juego.etapas = etapas;
+    mostrarMapa();
+  };
+  const cerrar = () => {
+    document.removeEventListener("keydown", teclaModal, true);
+    fondo.remove();
+  };
+  const marcas = todas.map(e => crear("input", {type: "checkbox"}));
+  marcas.forEach(m => { m.checked = true; m.addEventListener("change", revisar); });
+  const nuevo = () => empezar(todas.filter((e, i) => marcas[i].checked), true);
+  const empezarBtn = crear("button", {class: "boton", onclick: nuevo}, "Start ▶");
+  function revisar() { empezarBtn.disabled = !marcas.some(m => m.checked); }
+  const todasONinguna = valor => () => { marcas.forEach(m => { m.checked = valor; }); revisar(); };
+
+  const seguir = etapasDeGuardada && etapasDeGuardada.length ? (() => {
+    const ultima = Number(leerJuego(claveJuego(unidad, "ultima"), 0));
+    const donde = ultima >= etapasDeGuardada.length ? "🏆"
+      : `${Math.max(ultima, 0) + 1} / ${etapasDeGuardada.length} · ${etapasDeGuardada[Math.max(ultima, 0)].nombre}`;
+    return crear("button", {class: "boton seguir", onclick: () => empezar(etapasDeGuardada, false)},
+                 crear("strong", {}, "Continue ▶"), crear("span", {}, donde));
+  })() : null;
+
+  const teclaModal = e => {
+    if (e.key === "Escape") cerrar();
+    else if (e.key === "Enter") (seguir ? seguir : empezarBtn).click();
+    else return;  // las demás teclas (Espacio en una casilla, Tab...) hacen lo suyo
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const caja = crear("div", {class: "modal etapas-juego", role: "dialog"},
+    crear("p", {class: "titulo-modal"}, `Game · ${unidad.nombre}`),
+    ...(seguir ? [seguir, crear("p", {class: "o-bien"}, "or a new map with:")] : [crear("p", {class: "o-bien"}, "Stages of the map:")]),
+    crear("div", {class: "lista-etapas"}, ...todas.map((e, i) =>
+      crear("label", {}, marcas[i], crear("span", {}, e.nombre)))),
+    crear("div", {class: "fila-botones"},
+      crear("button", {class: "boton secundario pequeno", onclick: todasONinguna(true)}, "All"),
+      crear("button", {class: "boton secundario pequeno", onclick: todasONinguna(false)}, "None"),
+      empezarBtn),
+    crear("button", {class: "cerrar-modal", "aria-label": "Cerrar", onclick: cerrar}, "✕"));
+  const fondo = crear("div", {class: "modal-fondo"}, caja);
+  fondo.addEventListener("click", e => { if (e.target === fondo) cerrar(); });
+  document.body.append(fondo);
+  document.addEventListener("keydown", teclaModal, true);
 }
 
 function mostrarMapa() {
