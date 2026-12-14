@@ -629,3 +629,86 @@ button {
    sin avisar (env(safe-area-inset-bottom) a veces vale 0 aunque la barra tape) */
 .tactil .vista { padding-bottom: max(36px, env(safe-area-inset-bottom)); }
 .tactil .vista.mapa { padding-bottom: 0; }
+
+/* ---------- Vocabulary > Spelling ---------- */
+
+/* Casillas de la palabra, arriba (en una línea); verdes al acabar, como en Listening */
+.casillas {
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px calc(var(--casilla, 48px) * 0.6);
+  padding: 8px;
+  border: 3px dashed transparent;
+  border-radius: 14px;
+}
+.palabra { display: flex; gap: 6px; }
+.casilla {
+  width: var(--casilla, 48px);
+  height: calc(var(--casilla, 48px) * 1.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 4px solid var(--borde);
+  font-size: calc(var(--casilla, 48px) * 0.85);
+  font-weight: 700;
+  line-height: 1;
+}
+.casilla.actual { border-bottom-color: #282828; background: rgba(255, 255, 255, 0.6); border-radius: 6px 6px 0 0; }
+.separacion {
+  width: calc(var(--casilla, 48px) * 0.5);
+  font-size: calc(var(--casilla, 48px) * 0.85);
+  font-weight: 700;
+  text-align: center;
+}
+.casillas.hecha {
+  border: 3px solid var(--verde-borde);
+  background: var(--verde);
+  box-shadow: 4px 5px 0 var(--sombra);
+  animation: desvelar 0.35s ease-out;
+}
+/* Al acabar, las letras se juntan: se lee la palabra tal como se escribe */
+.casillas.hecha .palabra { gap: 0; }
+.casillas.hecha .casilla { width: auto; border-bottom-color: transparent; }
+/* El dibujo, como una lámina de Listening */
+.lamina {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  border: 4px solid var(--borde);
+  border-radius: 8%;
+  box-shadow: 4px 5px 0 var(--sombra);
+}
+.lamina > img, .lamina > canvas { width: 72%; height: 72%; object-fit: contain; }
+.vista.deletreo .hueco { justify-content: center; }
+/* Letras para tocar, abajo */
+.fichas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.ficha {
+  width: var(--ficha, 56px);
+  height: var(--ficha, 56px);
+  padding: 0;
+  border: 3px solid #c9a227;
+  border-radius: 10px;
+  background: #ffd54a;
+  box-shadow: 3px 4px 0 var(--sombra);
+  font-size: calc(var(--ficha, 56px) * 0.6);
+  font-weight: 700;
+  color: #282828;
+}
+.ficha.usada { visibility: hidden; }
+.ficha:disabled { cursor: default; }
+.ficha.mal { animation: temblar 0.4s; background: var(--rojo); border-color: var(--rojo-borde); }
+@keyframes temblar {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}

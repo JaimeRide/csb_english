@@ -921,6 +921,152 @@ class VistaListening {
   }
 }
 
+/* ---------- Vocabulary > Spelling ---------- */
+
+/** Spelling: el robot dice la palabra (y se ve su dibujo); el niño la escribe tocando las letras
+ * desordenadas. Cada letra se comprueba al ponerla: si no toca, la ficha tiembla y no se pone.
+ * La palabra cuenta como acierto si se escribe sin ningún fallo. */
+class VistaSpelling {
+  constructor() {
+    this.aciertos = this.hechas = 0;
+    this.marcador = crear("div", {class: "marcador"});
+    this.robot = new Robot(() => this.objetivo && this.objetivo.nombre, {grande: true});
+    this.casillas = crear("div", {class: "casillas"});
+    this.lamina = crear("div", {class: "lamina"});
+    this.hueco = crear("div", {class: "hueco"}, this.lamina);
+    this.fichas = crear("div", {class: "fichas"});
+    new ResizeObserver(() => this.redimensionar()).observe(this.hueco);
+    this.arrastre = arrastre(this.hueco, this.lamina, {
+      siguiente: () => this.siguiente(), puedeSiguiente: () => this.acabada,
+      anterior: null, puedeAnterior: () => false});
+    // Como Listening: arriba la palabra (sus casillas), a la izquierda el robot, a la derecha el dibujo;
+    // abajo, las letras para tocar
+    this.el = crear("section", {class: "vista escucha deletreo"}, this.marcador, this.casillas,
+                    crear("div", {class: "cuerpo-escucha"},
+                          crear("div", {class: "lado-escucha"}, this.robot.el), this.hueco),
+                    this.fichas);
+  }
+
+  entrar(tarjetas) {
+    this.tarjetas = tarjetas;
+    this.pendientes = [];
+    this.aciertos = this.hechas = 0;
+    this.siguiente();
+  }
+
+  siguiente() {
+    if (this.juego && this.hechas >= this.juego.intentos) return this.juego.alAcabar(this.aciertos);
+    if (!this.pendientes.length) this.pendientes = barajar([...this.tarjetas]);  // cada palabra, una vez
+    this.objetivo = conVariante(this.pendientes.pop());
+    this.letras = [...this.objetivo.nombre];
+    // los espacios y guiones ya vienen puestos; las letras, por escribir
+    this.puestas = this.letras.map(c => !/\p{L}/u.test(c));
+    const solo = this.letras.filter(c => /\p{L}/u.test(c));
+    let orden = barajar([...solo]);
+    for (let n = 0; n < 5 && solo.length > 1 && orden.join("") === solo.join(""); n++) orden = barajar([...solo]);
+    this.monton = orden.map(letra => ({letra, usada: false}));
+    this.fallos = 0;
+    this.acabada = false;
+    this.robot.ponerAnimo(null);
+    this.lamina.replaceChildren(dibujoTarjeta(this.objetivo));
+    this.mostrar();
+  }
+
+  /** La siguiente casilla por rellenar (o -1 si ya está toda la palabra). */
+  get porPoner() { return this.puestas.indexOf(false); }
+
+  ponerFicha(ficha, el) {
+    if (this.acabada || ficha.usada) return;
+    const i = this.porPoner;
+    if (ficha.letra !== this.letras[i]) {
+      // no toca: tiembla y no se pone
+      this.fallos++;
+      this.robot.ponerAnimo("triste");
+      if (el) {
+        el.classList.remove("mal");
+        void el.offsetWidth;  // para que la animación vuelva a empezar
+        el.classList.add("mal");
+        el.addEventListener("animationend", () => el.classList.remove("mal"), {once: true});
+      }
+      return;
+    }
+    ficha.usada = true;
+    this.puestas[i] = true;
+    this.robot.ponerAnimo(null);
+    if (this.porPoner === -1) this.terminar();
+    this.mostrar();
+  }
+
+  terminar() {
+    this.acabada = true;
+    this.hechas++;
+    const bien = this.fallos === 0;
+    this.aciertos += bien;
+    this.robot.ponerAnimo(bien ? "feliz" : "triste");
+    this.robot.pulsar();  // al acabar, el robot dice la palabra entera
+    ejercicioHecho();
+  }
+
+  mostrar() {
+    this.marcador.textContent = textoMarcador(this, this.acabada);
+    this.casillas.classList.toggle("hecha", this.acabada);
+    this.casillas.classList.toggle("con-fallos", this.acabada && this.fallos > 0);
+    // cada palabra junta; si no caben todas en una línea, pasan a la siguiente por palabras
+    const palabras = [crear("span", {class: "palabra"})];
+    this.letras.forEach((c, i) => {
+      if (c === " ") return palabras.push(crear("span", {class: "palabra"}));
+      palabras.at(-1).append(/\p{L}/u.test(c)
+        ? crear("span", {class: "casilla" + (i === this.porPoner ? " actual" : "")}, this.puestas[i] ? c : "")
+        : crear("span", {class: "separacion"}, c));
+    });
+    this.casillas.replaceChildren(...palabras);
+    this.fichas.replaceChildren(...this.monton.map(f => {
+      const b = crear("button", {class: "ficha" + (f.usada ? " usada" : ""), onclick: () => this.ponerFicha(f, b)}, f.letra);
+      b.disabled = f.usada || this.acabada;
+      return b;
+    }));
+    this.arrastre.actualizar();
+    this.redimensionar();
+  }
+
+  redimensionar() {
+    if (!this.letras) return;
+    // casillas: la frase en una línea si cabe con buen tamaño; si no, por palabras (la más larga, entera);
+    // fichas: en una o dos filas
+    const ancho = this.el.clientWidth - 24;
+    const larga = Math.max(...this.objetivo.nombre.split(" ").map(p => p.length));
+    const n = this.letras.length * 30 + 6 * (this.letras.length - 1) <= ancho ? this.letras.length : larga;
+    const casilla = Math.max(18, Math.min(60, (ancho - 6 * (n - 1)) / n));
+    this.el.style.setProperty("--casilla", casilla + "px");
+    const m = this.monton.length;
+    const porFila = m > 8 ? Math.ceil(m / 2) : m;
+    const ficha = Math.max(34, Math.min(68, (ancho - 8 * (porFila - 1)) / porFila));
+    this.el.style.setProperty("--ficha", ficha + "px");
+    const lado = Math.max(60, Math.min(this.hueco.clientWidth, this.hueco.clientHeight) - 12);
+    this.lamina.style.width = this.lamina.style.height = lado + "px";
+  }
+
+  tecla(e) {
+    if (e.key === "Enter") {
+      if (this.acabada) this.siguiente();
+      else this.robot.pulsar();
+    } else if (e.key === " ") {
+      this.robot.pulsar();
+    } else if (/^\p{L}$/u.test(e.key)) {
+      // con el teclado: la ficha de esa letra (si es la que toca, esa; si no, cuenta como fallo)
+      const tecla = e.key.toLowerCase();
+      const libres = this.monton.filter(f => !f.usada && f.letra.toLowerCase() === tecla);
+      if (!libres.length || this.acabada) return true;
+      const buena = libres.find(f => f.letra === this.letras[this.porPoner]) || libres[0];
+      const el = this.fichas.children[this.monton.indexOf(buena)];
+      this.ponerFicha(buena, el);
+    } else {
+      return false;
+    }
+    return true;
+  }
+}
+
 /* ---------- Grammar > Demonstratives ---------- */
 
 function frasesDemostrativos(tarjetas) {
@@ -1463,6 +1609,7 @@ const numerosParaEstudiar = tarjetas => barajar([...tarjetas]).flatMap(t =>
 const vistas = {
   vocab: new VistaVocabulario(),
   listen: new VistaListening(),
+  spelling: new VistaSpelling(),
   numerosEstudio: new VistaVocabulario({
     preparar: numerosParaEstudiar,
     dibujo: c => componerNumero(c.n, c.tarjeta),
@@ -1607,9 +1754,16 @@ const SVG_BANDERA = (() => {
     <rect x="26" y="14" width="60" height="44" fill="none" stroke="#282828" stroke-width="4"/>
     <line x1="22" y1="10" x2="22" y2="92" stroke="#282828" stroke-width="7" stroke-linecap="round"/></svg>`;
 })();
+// Spelling: fichas de letras
+const SVG_LETRAS = `<svg viewBox="0 0 100 100" aria-hidden="true">
+  <rect x="6" y="30" width="40" height="40" rx="7" fill="#ffd54a" stroke="#282828" stroke-width="5"/>
+  <rect x="54" y="30" width="40" height="40" rx="7" fill="#ffd54a" stroke="#282828" stroke-width="5"/>
+  <text x="26" y="62" text-anchor="middle" font-size="32" font-weight="700" font-family="sans-serif" fill="#282828">a</text>
+  <text x="74" y="62" text-anchor="middle" font-size="32" font-weight="700" font-family="sans-serif" fill="#282828">b</text></svg>`;
 // Modos de cada sección: [vista, icono, nombre]; el primero es con el que se abre
 const MODOS = {
-  vocab: [["vocab", SVG_LIBRO, "Estudiar"], ["listen", SVG_BANDERA, "Prueba de listening"]],
+  vocab: [["vocab", SVG_LIBRO, "Estudiar"], ["listen", SVG_BANDERA, "Prueba de listening"],
+          ["spelling", SVG_LETRAS, "Spelling"]],
   ...Object.fromEntries([...APARTADOS_DEMOSTRATIVOS, ...APARTADOS_CUERPO, ...APARTADOS_SER, ...APARTADOS_RUTINA, {clave: "tener"}, {clave: "serNo"}].map(({clave}) =>
     [clave, [[clave + "Estudio", SVG_LIBRO, "Estudiar"], [clave + "Prueba", SVG_BANDERA, "Prueba"]]])),
   numeros: [["numerosEstudio", SVG_LIBRO, "Estudiar"], ["numerosPrueba", SVG_BANDERA, "Prueba"]],
@@ -1683,11 +1837,14 @@ function nuevaPalabra(tarjetas, estado) {
  * con pasos fijos, sin elegir nivel)} */
 function etapasDe(unidad) {
   return [
-    // De cada tipo, dos etapas seguidas: Listening (oír y elegir el dibujo) y Reading (leer y elegir la palabra)
+    // De cada tipo, tres etapas seguidas: Listening (oír y elegir el dibujo), Reading (leer y elegir la
+    // palabra) y Spelling (escribirla con letras)
     ...conTarjetas(unidad.tipos).flatMap(tipo => [
       {clave: "vocab_" + tipo, nombre: `Words - Listening: ${nombreTipo(tipo)}`, tarjetas: tarjetasDe("vocab", [tipo])},
       {clave: "lectura_" + tipo, nombre: `Words - Reading: ${nombreTipo(tipo)}`, tarjetas: tarjetasDe("vocab", [tipo]),
        config: {pasos: [0], nuevo: nuevaPalabra, punto: false}},  // una palabra: sin punto
+      {clave: "spelling_" + tipo, nombre: `Words - Spelling: ${nombreTipo(tipo)}`, tarjetas: tarjetasDe("vocab", [tipo]),
+       spelling: true},
     ]),
     ...unidad.grammar.map(([vista, tipos, nombre]) => {
       const config = vistas[vista + "Prueba"].config;
@@ -1897,7 +2054,8 @@ class VistaMapa {
     const estrellas = etapas.map(e => estrellasGuardadas(unidad, e));
     const ultima = Number(leerJuego(claveJuego(unidad, "ultima"), -1));
     const jugadas = etapas.map(e => etapaJugada(unidad, e));
-    const abierta = i => i === 0 || jugadas[i - 1];
+    // (o si ya se jugó: así una etapa nueva metida en medio no cierra las que ya se habían hecho)
+    const abierta = i => i === 0 || jugadas[i - 1] || jugadas[i];
     const enTrofeo = ultima === etapas.length && jugadas[etapas.length - 1];
     const aqui = enTrofeo ? -1 : ultima >= 0 && ultima < etapas.length && abierta(ultima) ? ultima
       : Math.max(0, jugadas.findIndex(j => !j));
@@ -1973,7 +2131,8 @@ function jugarEtapa(i) {
   const etapa = etapas[i];
   const clave = claveJuego(unidad, etapa.clave);
   if (!juego.pruebas.has(clave)) {
-    juego.pruebas.set(clave, etapa.config ? new VistaFrasePrueba(etapa.config) : new VistaListening());
+    juego.pruebas.set(clave, etapa.config ? new VistaFrasePrueba(etapa.config)
+                           : etapa.spelling ? new VistaSpelling() : new VistaListening());
   }
   const prueba = juego.pruebas.get(clave);
   prueba.juego = {intentos: INTENTOS_ETAPA, alAcabar: aciertos => acabarEtapa(i, aciertos)};
@@ -2027,7 +2186,7 @@ document.addEventListener("click", e => {
 
 document.addEventListener("keydown", e => {
   if (e.repeat || !vistaActual) return;
-  if (e.key === "l" || e.key === "L") {
+  if ((e.key === "l" || e.key === "L") && !(vistaActual instanceof VistaSpelling)) {  // en Spelling, L es una letra
     vistaActual.robot.pulsar();  // L: habla el robot de la pantalla (si puede)
     e.preventDefault();
   } else if (vistaActual.tecla(e)) {
