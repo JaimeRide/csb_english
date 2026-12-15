@@ -1,5 +1,5 @@
 // Generado por actualizar_web.py: no editar a mano
-const CACHE = "ingles-6df1ef9240";
+const CACHE = "ingles-7100c59173";
 // archivo -> huella de su contenido; en la caché se guarda como "archivo?v=huella"
 const ARCHIVOS = {
  "./": "aeb962bf73",
@@ -12,13 +12,13 @@ const ARCHIVOS = {
  "img/body/body_arm.png": "d469156549",
  "img/body/body_chin.png": "3cba9876d8",
  "img/body/body_ear.png": "bd160e9762",
- "img/body/body_elbow.png": "20e622274b",
+ "img/body/body_elbow.png": "3cb84f00ec",
  "img/body/body_eye.png": "c03853a1c1",
  "img/body/body_finger.png": "221dd8cf67",
  "img/body/body_foot.png": "3e86a69b06",
  "img/body/body_hand.png": "af697cf1a5",
  "img/body/body_head.png": "6c3eff3ed8",
- "img/body/body_knee.png": "3b0430faf2",
+ "img/body/body_knee.png": "4c7c692cff",
  "img/body/body_leg.png": "1ae6ab2185",
  "img/body/body_mouth.png": "dbfbc0da73",
  "img/body/body_neck.png": "fbea5e3d96",
@@ -2670,7 +2670,7 @@ const ARCHIVOS = {
  "audio/alan/you_sometimes_watch_television.ogg": "b5f285b02a",
  "audio/alan/you_wake_up.ogg": "5157115538",
  "audio/alan/you_watch_television.ogg": "7f2b86ff94",
- "data.js": "94cd0a9529"
+ "data.js": "78be18a997"
 };
 const EN_PARALELO = 8;
 // Sin esto no se puede abrir la versión nueva; los audios se bajan después, en segundo plano
