@@ -1948,13 +1948,13 @@ const ADORNOS = {
 
 const RIO = ["#5aa9dc", "#8fcdf2"];  // colores del río (borde y agua) si el paisaje no dice otros
 /** Cada unidad, su paisaje: color del suelo y del camino, y qué adornos salen. Además, si los hay:
- * despistado, un adorno que sale solo de vez en cuando, y enRio, el que asoma en cada río */
+ * seguros, los que tienen sitio reservado (uno de cada tipo cada 500 px, para que no falten nunca); despistado, un adorno que sale solo de vez en cuando, y enRio, el que asoma en cada río */
 const TEMAS = {
   campo: {suelo: "#cfe6b4", camino: "#e9d3a6", rayas: "#fff6e0",
           adornos: ["arbol", "pino", "casa", "montana", "arbusto"]},
   desierto: {suelo: "#f3dc94", camino: "#d6a865", rayas: "#fbecc4",
-             adornos: ["palmera", "palmera", "piramide", "piramide", "piramide", "roca"],
-             despistado: "momia", enRio: "cocodrilo"},
+             adornos: ["palmera", "palmera", "piramide", "roca"],
+             seguros: ["piramide", "palmera"], despistado: "momia", enRio: "cocodrilo"},
   // en vez de ríos, vallas de hierro negro con un hueco por donde pasa el camino
   cementerio: {suelo: "#4a3868", camino: "#6e5c8f", rayas: "#a796c8", valla: true, texto: "white",
                adornos: ["lapida", "lapida", "cruz", "arbolSeco", "arbolSeco", "mausoleo", "fantasma"]},
@@ -2062,6 +2062,26 @@ class VistaMapa {
       if (n % 2) ponerAdorno(tema.enRio, "86%", yRio(i) - 18, " espejo");
       else ponerAdorno(tema.enRio, "20%", yRio(i) - 9);
     });
+    // Los seguros se colocan antes que los demás: en cada trozo del mapa, el primer hueco libre, a un lado o al otro
+    const reservar = (tipo, desde, derecha) => {
+      const [lado, svg] = ADORNOS[tipo];
+      const [, w, h] = svg.match(/viewBox="0 0 (\d+) (\d+)"/);
+      const medio = lado * h / w / 2 + 4;
+      const lados = [lado / 2 + 8, ancho - lado / 2 - 8];
+      if (derecha) lados.reverse();
+      for (let y = desde; y < Math.min(desde + 440, alto - 40); y += 10) {
+        for (const x of lados) {
+          const caja = [x - lado / 2 - 4, y - medio, x + lado / 2 + 4, y + medio];
+          if (choca(caja)) continue;
+          ocupado.push(caja);
+          ponerAdorno(tipo, x + "px", y);
+          return;
+        }
+      }
+    };
+    for (let desde = 60, n = 0; desde < alto - 40; desde += 500, n++) {
+      (tema.seguros || []).forEach((tipo, k) => reservar(tipo, desde + k * 60, (n + k) % 2 === 0));
+    }
     // pocos y grandes: como mucho uno por franja de 110 px
     let puestos = 0;
     for (let y = 50; y < alto - 40; y += 110) {
