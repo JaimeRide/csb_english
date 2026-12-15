@@ -560,6 +560,7 @@ button {
 @keyframes saltar { 50% { transform: translateY(-10px); } }
 .adorno { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
 .adorno svg { display: block; width: 100%; height: auto; }
+.adorno.espejo svg { transform: scaleX(-1); }
 .trofeo {
   position: absolute;
   transform: translate(-50%, -40px);

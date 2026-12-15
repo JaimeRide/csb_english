@@ -1895,20 +1895,37 @@ const ADORNOS = {
   arbusto: [50, `<svg viewBox="0 0 40 26"><ellipse cx="12" cy="16" rx="11" ry="9" fill="#6bb35e" stroke="#3d7a35" stroke-width="2"/>
     <ellipse cx="27" cy="15" rx="12" ry="10" fill="#6bb35e" stroke="#3d7a35" stroke-width="2"/>
     <circle cx="24" cy="10" r="2.5" fill="#f28b82"/><circle cx="12" cy="12" r="2.5" fill="#ffd966"/></svg>`],
-  // Desierto (Unit 2)
-  cactus: [64, `<svg viewBox="0 0 44 58"><g fill="#5f9e4f" stroke="#3d6e33" stroke-width="2.5">
-    <rect x="3" y="16" width="9" height="22" rx="4.5"/><rect x="32" y="9" width="9" height="20" rx="4.5"/>
-    <rect x="3" y="30" width="16" height="8" rx="4"/><rect x="25" y="21" width="16" height="8" rx="4"/>
-    <rect x="16" y="3" width="12" height="53" rx="6"/></g>
-    <path d="M22 10 V50 M10 22 V32 M36 14 V24" stroke="#77b866" stroke-width="2" stroke-linecap="round"/></svg>`],
-  meseta: [104, `<svg viewBox="0 0 90 54"><polygon points="3,52 14,20 28,13 42,17 51,8 66,10 77,26 87,52" fill="#e6b54f" stroke="#a8742a" stroke-width="2.5" stroke-linejoin="round"/>
-    <path d="M13 27 H76 M8 39 H81" stroke="#c98f35" stroke-width="2.5"/>
-    <polygon points="48,52 57,35 71,33 80,52" fill="#d49b3b" stroke="#a8742a" stroke-width="2.5" stroke-linejoin="round"/></svg>`],
-  casaBlanca: [80, `<svg viewBox="0 0 58 44"><rect x="5" y="13" width="48" height="29" fill="white" stroke="#b8a27a" stroke-width="2.5"/>
-    <rect x="2" y="8" width="54" height="7" rx="1.5" fill="#f6f1e6" stroke="#b8a27a" stroke-width="2.5"/>
-    <path d="M25 42 V31 a4.5 4.5 0 0 1 9 0 V42 Z" fill="#8b5a2b"/>
-    <rect x="11" y="21" width="8" height="7" fill="#6fb6e0" stroke="#b8a27a" stroke-width="1.5"/>
-    <rect x="40" y="21" width="8" height="7" fill="#6fb6e0" stroke="#b8a27a" stroke-width="1.5"/></svg>`],
+  // Desierto egipcio (Unit 2)
+  palmera: [76, `<svg viewBox="0 0 60 66"><path d="M27 63 C30 48 30 36 27 22 L33 21 C37 36 37 50 36 63 Z" fill="#a9733c" stroke="#6f4a22" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M29 33 L35 31 M30 42 L36 40 M30 51 L36 49" stroke="#6f4a22" stroke-width="2" stroke-linecap="round"/>
+    <g fill="#4f9e4a" stroke="#2f6b30" stroke-width="2.2" stroke-linejoin="round">
+    <path d="M30 20 C22 8 10 8 3 18 C13 15 21 17 30 20 Z"/><path d="M30 20 C38 8 50 8 57 18 C47 15 39 17 30 20 Z"/>
+    <path d="M30 20 C18 18 8 26 7 38 C14 29 22 25 30 20 Z"/><path d="M30 20 C42 18 52 26 53 38 C46 29 38 25 30 20 Z"/>
+    <path d="M30 20 C22 14 22 6 28 1 C36 6 37 13 30 20 Z"/></g>
+    <circle cx="27" cy="23" r="3.6" fill="#8a4f1d" stroke="#5c3411" stroke-width="1.5"/><circle cx="34" cy="24" r="3.6" fill="#8a4f1d" stroke="#5c3411" stroke-width="1.5"/></svg>`],
+  piramide: [100, `<svg viewBox="0 0 96 62"><g stroke="#a8742a" stroke-width="2.5" stroke-linejoin="round">
+    <polygon points="42,4 4,58 60,58" fill="#f0c766"/><polygon points="42,4 60,58 90,50" fill="#cf9740"/></g>
+    <path d="M32 18 L46.5 18 M22 32 L51 32 M13 45 L55.5 45 M38 18 V32 M30 32 V45 M44 32 V45 M22 45 V58 M38 45 V58" stroke="#cf9f45" stroke-width="2"/>
+    <path d="M46.5 18 L55.5 17 M51 32 L68.5 29 M55.5 45 L80 40" stroke="#ac7831" stroke-width="2"/></svg>`],
+  momia: [58, `<svg viewBox="0 0 50 62"><g stroke="#9a8c6c" stroke-width="2.2" stroke-linejoin="round" fill="#f7f1df">
+    <rect x="14" y="42" width="9" height="18" rx="4"/><rect x="25" y="42" width="9" height="18" rx="4"/>
+    <rect x="12" y="25" width="24" height="24" rx="7"/>
+    <rect x="30" y="27" width="18" height="8" rx="4"/><rect x="1" y="29" width="17" height="8" rx="4"/>
+    <rect x="11" y="4" width="26" height="24" rx="11"/></g>
+    <path d="M14 34 L35 40 M13 43 L34 38 M15 52 L22 50 M26 51 L33 54 M15 9 L34 6 M13 23 L35 26 M37 28 L39 34 M8 30 L10 36" stroke="#c9bb97" stroke-width="2" stroke-linecap="round"/>
+    <path d="M12 13 Q24 9 36 13 V20 Q24 23 12 20 Z" fill="#4a3b2a"/>
+    <circle cx="19" cy="16" r="4" fill="white"/><circle cx="29" cy="16" r="4" fill="white"/>
+    <circle cx="17.5" cy="14.5" r="1.8" fill="#222"/><circle cx="30.5" cy="17.5" r="1.8" fill="#222"/>
+    <path d="M3 37 C1 43 6 45 3 51" fill="none" stroke="#9a8c6c" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="43" y="16" font-size="17" font-weight="bold" font-family="sans-serif" text-anchor="middle" fill="#b5522b">?</text></svg>`],
+  // La cabeza de un cocodrilo asomando del río (mira a la derecha)
+  cocodrilo: [66, `<svg viewBox="0 0 66 32"><path d="M4 26 C4 15 9 11 14 11 C15 3 26 3 28 11 C36 15 46 16 52 15 C54 11 61 12 62 17 C64 21 63 24 62 26 Z" fill="#6aa84f" stroke="#38682c" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M30 22 L33 27 L36 22 L39 27 L42 22 L45 27 L48 22 L51 27 L54 22 L57 27 L60 22 Z" fill="white" stroke="#38682c" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M27 22 H62" stroke="#38682c" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="21" cy="11" r="4.5" fill="#fff3a6" stroke="#38682c" stroke-width="1.5"/><ellipse cx="22" cy="11" rx="1.5" ry="3.5" fill="#222"/>
+    <circle cx="57" cy="17" r="1.5" fill="#38682c"/>
+    <path d="M0 27 Q6 23 12 27 T24 27 T36 27 T48 27 T66 27 V32 H0 Z" fill="#8fcdf2"/>
+    <path d="M0 27 Q6 23 12 27 T24 27 T36 27 T48 27 T66 27" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>`],
   roca: [46, `<svg viewBox="0 0 44 26"><polygon points="2,24 8,10 18,4 30,6 40,14 42,24" fill="#c99a5b" stroke="#8a6332" stroke-width="2.5" stroke-linejoin="round"/>
     <path d="M14 12 L20 16 M28 10 L32 15" stroke="#a87b45" stroke-width="2" stroke-linecap="round"/></svg>`],
   // Cementerio de noche (Unit 3)
@@ -1931,12 +1948,14 @@ const ADORNOS = {
 };
 
 const RIO = ["#5aa9dc", "#8fcdf2"];  // colores del río (borde y agua) si el paisaje no dice otros
-/** Cada unidad, su paisaje: color del suelo y del camino, y qué adornos salen */
+/** Cada unidad, su paisaje: color del suelo y del camino, y qué adornos salen. Además, si los hay:
+ * despistado, un adorno que sale solo de vez en cuando, y enRio, el que asoma en cada río */
 const TEMAS = {
   campo: {suelo: "#cfe6b4", camino: "#e9d3a6", rayas: "#fff6e0",
           adornos: ["arbol", "pino", "casa", "montana", "arbusto"]},
   desierto: {suelo: "#f3dc94", camino: "#d6a865", rayas: "#fbecc4",
-             adornos: ["cactus", "cactus", "meseta", "casaBlanca", "roca"]},
+             adornos: ["palmera", "palmera", "piramide", "piramide", "piramide", "roca"],
+             despistado: "momia", enRio: "cocodrilo"},
   // en vez de ríos, vallas de hierro negro con un hueco por donde pasa el camino
   cementerio: {suelo: "#4a3868", camino: "#6e5c8f", rayas: "#a796c8", valla: true, texto: "white",
                adornos: ["lapida", "lapida", "cruz", "arbolSeco", "arbolSeco", "mausoleo", "fantasma"]},
@@ -2032,21 +2051,31 @@ class VistaMapa {
       ...rios.map(i => [-999, yRio(i) - 30, 9999, yRio(i) + 30]),
     ];
     const choca = c => ocupado.some(o => c[0] < o[2] && c[2] > o[0] && c[1] < o[3] && c[3] > o[1]);
+    const ponerAdorno = (tipo, x, y, clase = "") => {
+      const [lado, svg] = ADORNOS[tipo];
+      const adorno = crear("div", {class: "adorno" + clase});
+      adorno.innerHTML = svg;
+      adorno.style.cssText = `width:${lado}px; left:${x}; top:${y}px`;
+      this.camino.append(adorno);
+    };
+    // En cada río, a un lado del camino y luego al otro, sobre la curva del agua y mirando al centro
+    if (tema.enRio) rios.forEach((i, n) => {
+      if (n % 2) ponerAdorno(tema.enRio, "86%", yRio(i) - 18, " espejo");
+      else ponerAdorno(tema.enRio, "20%", yRio(i) - 9);
+    });
     // pocos y grandes: como mucho uno por franja de 110 px
+    let puestos = 0;
     for (let y = 50; y < alto - 40; y += 110) {
       for (let intento = 0; intento < 5; intento++) {
-        const tipo = tipos[Math.floor(azar() * tipos.length)];
-        const [lado, svg] = ADORNOS[tipo];
+        const alAzar = tipos[Math.floor(azar() * tipos.length)];
+        const tipo = tema.despistado && puestos % 5 === 1 ? tema.despistado : alAzar;
+        const lado = ADORNOS[tipo][0];
         const [x, yy] = [lado / 2 + 4 + azar() * (ancho - lado - 8), y + azar() * 50];
         const caja = [x - lado / 2 - 6, yy - lado / 2 - 6, x + lado / 2 + 6, yy + lado / 2 + 6];
         if (choca(caja)) continue;
         ocupado.push(caja);
-        const adorno = crear("div", {class: "adorno"});
-        adorno.innerHTML = svg;
-        adorno.style.width = lado + "px";
-        adorno.style.left = x + "px";
-        adorno.style.top = yy + "px";
-        this.camino.append(adorno);
+        ponerAdorno(tipo, x + "px", yy);
+        puestos++;
         break;
       }
     }
