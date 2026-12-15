@@ -1916,8 +1916,7 @@ const ADORNOS = {
     <path d="M12 13 Q24 9 36 13 V20 Q24 23 12 20 Z" fill="#4a3b2a"/>
     <circle cx="19" cy="16" r="4" fill="white"/><circle cx="29" cy="16" r="4" fill="white"/>
     <circle cx="17.5" cy="14.5" r="1.8" fill="#222"/><circle cx="30.5" cy="17.5" r="1.8" fill="#222"/>
-    <path d="M3 37 C1 43 6 45 3 51" fill="none" stroke="#9a8c6c" stroke-width="2.5" stroke-linecap="round"/>
-    <text x="43" y="16" font-size="17" font-weight="bold" font-family="sans-serif" text-anchor="middle" fill="#b5522b">?</text></svg>`],
+    <path d="M3 37 C1 43 6 45 3 51" fill="none" stroke="#9a8c6c" stroke-width="2.5" stroke-linecap="round"/></svg>`],
   // La cabeza de un cocodrilo asomando del río (mira a la derecha)
   cocodrilo: [66, `<svg viewBox="0 0 66 32"><path d="M4 26 C4 15 9 11 14 11 C15 3 26 3 28 11 C36 15 46 16 52 15 C54 11 61 12 62 17 C64 21 63 24 62 26 Z" fill="#6aa84f" stroke="#38682c" stroke-width="2.5" stroke-linejoin="round"/>
     <path d="M30 22 L33 27 L36 22 L39 27 L42 22 L45 27 L48 22 L51 27 L54 22 L57 27 L60 22 Z" fill="white" stroke="#38682c" stroke-width="1.2" stroke-linejoin="round"/>
