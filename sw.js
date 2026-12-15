@@ -1,11 +1,11 @@
 // Generado por actualizar_web.py: no editar a mano
-const CACHE = "ingles-5bbf952efe";
+const CACHE = "ingles-36bea18c3b";
 // archivo -> huella de su contenido; en la caché se guarda como "archivo?v=huella"
 const ARCHIVOS = {
  "./": "aeb962bf73",
  "index.html": "aeb962bf73",
  "styles.css": "75ebd8c2f6",
- "app.js": "857948ded0",
+ "app.js": "da2a1a4c17",
  "manifest.webmanifest": "3e81c92882",
  "img/app-192.png": "09df50f606",
  "img/app-512.png": "3031a6ffaa",
@@ -2670,7 +2670,7 @@ const ARCHIVOS = {
  "audio/alan/you_sometimes_watch_television.ogg": "b5f285b02a",
  "audio/alan/you_wake_up.ogg": "5157115538",
  "audio/alan/you_watch_television.ogg": "7f2b86ff94",
- "data.js": "adf31f68ec"
+ "data.js": "f863d91985"
 };
 const EN_PARALELO = 8;
 // Sin esto no se puede abrir la versión nueva; los audios se bajan después, en segundo plano

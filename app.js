@@ -1895,6 +1895,22 @@ const ADORNOS = {
   arbusto: [50, `<svg viewBox="0 0 40 26"><ellipse cx="12" cy="16" rx="11" ry="9" fill="#6bb35e" stroke="#3d7a35" stroke-width="2"/>
     <ellipse cx="27" cy="15" rx="12" ry="10" fill="#6bb35e" stroke="#3d7a35" stroke-width="2"/>
     <circle cx="24" cy="10" r="2.5" fill="#f28b82"/><circle cx="12" cy="12" r="2.5" fill="#ffd966"/></svg>`],
+  // Vaca pastando en el campo (Unit 1); mira a la derecha
+  vaca: [80, `<svg viewBox="0 0 74 54"><path d="M8 18 C2 20 3 30 5 36" fill="none" stroke="#3a3a3a" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M3 35 L8 35 L6 42 Z" fill="#3a3a3a"/>
+    <g fill="white" stroke="#3a3a3a" stroke-width="2.5" stroke-linejoin="round">
+    <rect x="11" y="34" width="7" height="17" rx="2"/><rect x="20" y="34" width="7" height="17" rx="2"/>
+    <rect x="37" y="34" width="7" height="17" rx="2"/><rect x="46" y="34" width="7" height="17" rx="2"/></g>
+    <path d="M27 39 H37 V42 a5 4 0 0 1 -10 0 Z" fill="#f5a9b0" stroke="#3a3a3a" stroke-width="2"/>
+    <rect x="7" y="14" width="48" height="26" rx="10" fill="white" stroke="#3a3a3a" stroke-width="2.5"/>
+    <path d="M14 15.5 C12 24 22 27 26 21 C28 18 26 16 25 15.5 Z M31 38.5 C29 30 38 26 42 31 C45 35 42 38 41 38.5 Z" fill="#3a3a3a"/>
+    <path d="M50 9 C46 7 46 3 48 1 M64 9 C68 7 68 3 66 1" fill="none" stroke="#c9a24a" stroke-width="3.5" stroke-linecap="round"/>
+    <ellipse cx="45" cy="13" rx="5" ry="3" fill="#3a3a3a"/><ellipse cx="69" cy="13" rx="4.5" ry="3" fill="#3a3a3a"/>
+    <path d="M48 12 a9 6 0 0 1 18 0 L65 27 H49 Z" fill="white" stroke="#3a3a3a" stroke-width="2.5" stroke-linejoin="round"/>
+    <ellipse cx="57" cy="27" rx="11" ry="7" fill="#f5a9b0" stroke="#3a3a3a" stroke-width="2.5"/>
+    <circle cx="53" cy="26" r="1.6" fill="#3a3a3a"/><circle cx="61" cy="26" r="1.6" fill="#3a3a3a"/>
+    <path d="M53 30 Q57 32.5 61 30" fill="none" stroke="#3a3a3a" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="53" cy="15" r="2" fill="#222"/><circle cx="61" cy="15" r="2" fill="#222"/></svg>`],
   // Desierto egipcio (Unit 2)
   palmera: [76, `<svg viewBox="0 0 60 66"><path d="M27 63 C30 48 30 36 27 22 L33 21 C37 36 37 50 36 63 Z" fill="#a9733c" stroke="#6f4a22" stroke-width="2.5" stroke-linejoin="round"/>
     <path d="M29 33 L35 31 M30 42 L36 40 M30 51 L36 49" stroke="#6f4a22" stroke-width="2" stroke-linecap="round"/>
@@ -1948,10 +1964,11 @@ const ADORNOS = {
 
 const RIO = ["#5aa9dc", "#8fcdf2"];  // colores del río (borde y agua) si el paisaje no dice otros
 /** Cada unidad, su paisaje: color del suelo y del camino, y qué adornos salen. Además, si los hay:
- * cadaDosRios y seguro, los que tienen sitio reservado para que no falten (uno cada dos ríos y uno cada 500 px); despistado, un adorno que sale solo de vez en cuando, y enRio, el que asoma en cada río */
+ * cadaDosRios y seguro, los que tienen sitio reservado para que no falten (uno cada dos ríos y uno cada 500 px);
+ * intentos, cuántas veces se busca hueco para cada adorno (más, mapa más lleno); despistado, un adorno que sale solo de vez en cuando, y enRio, el que asoma en cada río */
 const TEMAS = {
   campo: {suelo: "#cfe6b4", camino: "#e9d3a6", rayas: "#fff6e0",
-          adornos: ["arbol", "pino", "casa", "montana", "arbusto"]},
+          adornos: ["arbol", "arbol", "pino", "pino", "casa", "montana", "arbusto"], seguro: "vaca", intentos: 30},
   desierto: {suelo: "#f3dc94", camino: "#d6a865", rayas: "#fbecc4",
              adornos: ["palmera", "roca"],
              cadaDosRios: "piramide", seguro: "palmera", despistado: "momia", enRio: "cocodrilo"},
@@ -2074,7 +2091,8 @@ class VistaMapa {
           const caja = [x - lado / 2 - 4, y - medio, x + lado / 2 + 4, y + medio];
           if (choca(caja)) continue;
           ocupado.push(caja);
-          ponerAdorno(tipo, x + "px", y);
+          // los de la derecha, del revés: las vacas miran al camino
+          ponerAdorno(tipo, x + "px", y, tipo === tema.seguro && x > ancho / 2 ? " espejo" : "");
           return;
         }
       }
@@ -2090,7 +2108,7 @@ class VistaMapa {
     // pocos y grandes: como mucho uno por franja de 110 px
     let puestos = 0;
     for (let y = 50; y < alto - 40; y += 110) {
-      for (let intento = 0; intento < 5; intento++) {
+      for (let intento = 0; intento < (tema.intentos || 5); intento++) {
         const alAzar = tipos[Math.floor(azar() * tipos.length)];
         const tipo = tema.despistado && puestos % 5 === 1 ? tema.despistado : alAzar;
         const lado = ADORNOS[tipo][0];
