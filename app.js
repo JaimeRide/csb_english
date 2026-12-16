@@ -321,10 +321,10 @@ const dibujoAvatar = (nombre, vista) => `img/icons/avatar_${nombre}_${vista}.png
 
 /** Posturas del asistente, que mira a la izquierda (al avatar): izquierda y derecha del dibujo, y brazos. */
 const POSES = {
-  yo: [12, 164, ["pecho"]],              // se señala a sí mismo, con el codo hacia el avatar
+  yo: [12, 164, ["cara"]],              // se señala a sí mismo, con el codo hacia el avatar
   tu: [-8, 160, ["izquierda"]],           // señala al avatar
   otros: [34, 214, ["derecha"]],         // señala a los que están detrás de él
-  nosotros: [12, 214, ["pecho", "derecha"]],
+  nosotros: [12, 214, ["cara", "derecha"]],
 };
 /** Asistente de cuerpo entero, de lado, en SVG (como imagen para el canvas). */
 function cuerpoRobot(robot, pose) {
@@ -336,7 +336,7 @@ function cuerpoRobot(robot, pose) {
   const mano = (x, y, giro) => `<g transform="translate(${x} ${y}) rotate(${giro}) scale(1.2)" stroke="${N}" stroke-width="3.5" stroke-linejoin="round" fill="#f4f7fa">
     <rect x="4" y="-9" width="23" height="9" rx="4.5"/><circle cx="0" cy="0" r="10.5"/><path d="M2 2 H9 M1 6 H7" stroke-width="2.5" stroke-linecap="round"/></g>`;
   const dibujoBrazo = {
-    pecho: tubo("M92 132 L34 144 L58 174") + mano(64, 175, -18),  // el codo, hacia el avatar, y la mano de vuelta al pecho
+    cara: tubo("M94 136 L46 174 L36 128") + mano(36, 118, -42),  // baja, dobla el codo hacia el avatar y sube hasta la cara
     izquierda: tubo("M92 140 L62 144 L36 140") + mano(30, 139, 180),
     derecha: tubo("M114 138 L142 146 L170 140") + mano(176, 139, 0),
   };
