@@ -750,3 +750,32 @@ button {
   font-size: 22px;
   color: #777;
 }
+
+/* Siempre en vertical: instalada lo fija el manifest; en el navegador no se puede, y con el móvil tumbado
+ * se pide girarlo. Las tabletas y los ordenadores, con altura de sobra, no lo ven. */
+.girar { display: none; }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .girar {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    background: #f3e6d2;
+    font-size: 24px;
+    font-weight: bold;
+  }
+}
+.girar-movil {
+  width: 60px;
+  height: 104px;
+  border: 5px solid #282828;
+  border-bottom-width: 14px;
+  border-radius: 12px;
+  background: white;
+  animation: girar-movil 2.4s ease-in-out infinite;
+}
+@keyframes girar-movil { 0%, 25% { transform: rotate(-90deg); } 60%, 100% { transform: rotate(0); } }
