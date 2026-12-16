@@ -557,9 +557,10 @@ button {
   font-weight: 700;
   line-height: 1.2;
 }
-.avatar-mapa { position: absolute; left: -16px; top: -26px; }
-.avatar-mapa img { display: block; height: 84px; width: auto; }
-.trofeo .avatar-mapa.celebra { left: auto; right: -46px; top: -8px; animation: saltar 0.9s ease-in-out infinite; }
+/* De pie justo encima del número de su etapa */
+.avatar-mapa { position: absolute; left: 50%; bottom: calc(100% - 8px); transform: translateX(-50%); z-index: 1; }
+.avatar-mapa img { display: block; height: 70px; width: auto; }
+.trofeo .avatar-mapa.celebra { left: auto; bottom: auto; transform: none; right: -46px; top: -8px; animation: saltar 0.9s ease-in-out infinite; }
 .trofeo .avatar-mapa.celebra img { height: 100px; }
 @keyframes saltar { 50% { transform: translateY(-10px); } }
 .adorno { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }

@@ -2195,7 +2195,7 @@ class VistaMapa {
     const {unidad, etapas} = juego;
     const tema = TEMAS[unidad.tema] || TEMAS.campo;
     this.el.style.background = tema.suelo;
-    const paso = 120, arriba = 70, extraRio = 100;
+    const paso = 120, arriba = 112, extraRio = 100;
     // Ríos: cruzan el mapa de lado a lado tras algunas etapas (cada 4), con más sitio para no tapar nada
     const rios = [];
     for (let i = 1; i < etapas.length; i += 4) rios.push(i);
@@ -2250,6 +2250,8 @@ class VistaMapa {
     const tipos = tema.adornos;
     const ocupado = [  // cajas [izquierda, arriba, derecha, abajo] en px
       ...puntos.map(([x, y]) => [x * ancho / 100 - 70, y - 55, x * ancho / 100 + 70, y + 115]),
+      ...puntos.map(([x, y]) => [x * ancho / 100 - 20, y - 105, x * ancho / 100 + 20, y - 50]),  // el avatar, de pie en el número
+      [puntos[etapas.length][0] * ancho / 100, alto - 150, puntos[etapas.length][0] * ancho / 100 + 95, alto],  // y celebrando junto al trofeo
       ...rios.map(i => [-999, yRio(i) - 30, 9999, yRio(i) + 30]),
     ];
     const choca = c => ocupado.some(o => c[0] < o[2] && c[2] > o[0] && c[1] < o[3] && c[3] > o[1]);
