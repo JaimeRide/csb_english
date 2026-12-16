@@ -22,7 +22,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 WEB = Path(__file__).resolve().parent
 TARJETAS = WEB.parent / "tarjetas"
@@ -56,6 +56,18 @@ EXTENSIONES = {".png", ".jpg", ".jpeg", ".webp"}
 # El robot se dibuja con la misma función que la versión de escritorio
 sys.path.insert(0, str(TARJETAS))
 from tarjetas import DEMOSTRATIVOS, SOLO_PLURAL, icono_robot, plural  # noqa: E402
+
+
+def quitar_fondo(archivo):
+    """Vuelve transparente el blanco de alrededor del dibujo (no el de dentro)."""
+    img = Image.open(archivo).convert("RGB")
+    marcada = ImageOps.expand(img, 2, "white")
+    ImageDraw.floodfill(marcada, (0, 0), (255, 0, 255), thresh=60)
+    marcada = marcada.crop((2, 2, 2 + img.width, 2 + img.height))
+    alfa = Image.new("L", img.size, 255)
+    alfa.putdata([0 if p == (255, 0, 255) else 255 for p in marcada.getdata()])
+    img.putalpha(alfa)
+    img.save(archivo)
 
 
 def bandera_reino_unido(tam):
@@ -111,12 +123,13 @@ def frases_rutina(nombre, dias):
             frases.add(f"{s} {adv} {forma} {resto}")
         if s != "I":
             pregunta = f"{'Does' if tercera else 'Do'} {s.lower()} {nombre}?"
-            quien = "I" if s == "You" else s.lower()
-            for si in (True, False):
-                aux = ("does" if si else "doesn't") if tercera else ("do" if si else "don't")
-                respuesta = f"{'Yes,' if si else 'No,'} {quien} {aux}"
-                frases.add(respuesta)
-                frases.add(f"{pregunta} {respuesta}")
+            # a "you" se contesta con "I" o, si son varios, con "we"
+            for quien in ("I", "we") if s == "You" else (s.lower(),):
+                for si in (True, False):
+                    aux = ("does" if si else "doesn't") if tercera else ("do" if si else "don't")
+                    respuesta = f"{'Yes,' if si else 'No,'} {quien} {aux}"
+                    frases.add(respuesta)
+                    frases.add(f"{pregunta} {respuesta}")
     return frases
 
 
@@ -249,9 +262,11 @@ def main():
             else:
                 tarjetas.append({"tipo": tipo, "nombre": nombre, "archivo": archivo})
 
-    for icono in ("hand_up.png", "brush.png", "boy.png", "girl.png", "robot.png", "me.png", "you.png",
-                  "we_boy.png", "we_girl.png"):
+    for icono in ("hand_up.png", "brush.png", "boy.png", "girl.png", "robot.png",
+                  *(f"avatar_{n}{i}_{v}.png" for n in ("boy", "girl") for i in (1, 2, 3, 4) for v in ("front", "side"))):
         shutil.copy2(TARJETAS / "icons" / icono, IMG / "icons" / icono)
+    for persona in ("boy.png", "girl.png", "robot.png"):
+        quitar_fondo(IMG / "icons" / persona)
 
     # Iconos de la app: el robot delante de la bandera del Reino Unido
     for tam in (192, 512):

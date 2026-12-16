@@ -478,15 +478,18 @@ button {
 .modal .uf { color: #d93a2b; font-size: 34px; font-weight: 700; }
 .modal p { margin: 0; font-size: 20px; }
 .selector .robots { display: flex; gap: 24px; }
-.elegir-robot {
+.elegir-avatar, .elegir-robot {
   padding: 10px;
   background: #f4f6f8;
   border: 4px solid transparent;
   border-radius: 18px;
   cursor: pointer;
 }
-.elegir-robot.ultimo { border-color: var(--amarillo); }
+.elegir-avatar.ultimo, .elegir-robot.ultimo { border-color: var(--amarillo); }
 .elegir-robot svg { width: min(160px, 32vw); }
+.selector .avatares { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; }
+.elegir-avatar { padding: 4px; border-width: 3px; }
+.elegir-avatar img { display: block; height: min(190px, 27vh, 40vw); width: min(76px, 11vh, 15vw); object-fit: contain; }
 .modal .boton { background: var(--amarillo); font-size: 22px; font-weight: 700; padding: 8px 28px; }
 
 /* ---------- Game: mapa de la unidad ---------- */
@@ -554,9 +557,10 @@ button {
   font-weight: 700;
   line-height: 1.2;
 }
-.robot-mapa { position: absolute; left: -12px; top: -16px; width: 52px; }
-.robot-mapa svg { width: 100%; height: auto; display: block; }
-.trofeo .robot-mapa.celebra { left: auto; right: -64px; top: 4px; width: 60px; animation: saltar 0.9s ease-in-out infinite; }
+.avatar-mapa { position: absolute; left: -16px; top: -26px; }
+.avatar-mapa img { display: block; height: 84px; width: auto; }
+.trofeo .avatar-mapa.celebra { left: auto; right: -46px; top: -8px; animation: saltar 0.9s ease-in-out infinite; }
+.trofeo .avatar-mapa.celebra img { height: 100px; }
 @keyframes saltar { 50% { transform: translateY(-10px); } }
 .adorno { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
 .adorno svg { display: block; width: 100%; height: auto; }

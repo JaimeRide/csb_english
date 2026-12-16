@@ -42,25 +42,28 @@ const APARTADOS_DEMOSTRATIVOS = [
 const PARTES_CUERPO = {eye: 2, ear: 2, arm: 2, hand: 2, leg: 2, foot: 2,
                        head: 1, mouth: 1, nose: 1, tongue: 1, neck: 1, chin: 1, cheek: 2, elbow: 2, knee: 2};
 // finger no sale en Grammar: serían "ten fingers" (no caben en el dibujo ni en How many?)
-// Sujetos: dibujos, verbo y cuántas personas son (They: el niño y la niña, el doble de todo).
-// partes: solo esas partes del cuerpo (el robot no tiene nariz, lengua, barbilla ni cuello).
-// I y You: la niña se señala a sí misma o te señala a ti. En How many? solo sale You, y se
-// contesta con I ("How many eyes have you got?" "I have got two eyes")
+// Sujetos: verbo y cuántas personas son (They: el niño y la niña, el doble de todo). Habla el asistente:
+// I es él, You el avatar del niño y los demás, los de dibujos (ver escena()).
+// partes: solo esas partes del cuerpo (los robots no tienen nariz, lengua, barbilla ni cuello).
+// En How many? el asistente pregunta y el avatar contesta: a "you" se responde con I
+// ("How many eyes have you got?" "I have got two eyes")
+const PARTES_ROBOT = ["eye", "ear", "mouth", "head", "arm", "hand", "leg", "foot", "elbow", "knee"];
 const SUJETOS = {
-  I: {dibujos: ["img/icons/me.png"], verbo: "have got", personas: 1, sinPregunta: true},
-  You: {dibujos: ["img/icons/you.png"], verbo: "have got", personas: 1, responde: "I"},
+  I: {verbo: "have got", personas: 1, sinPregunta: true, partes: PARTES_ROBOT},
+  You: {verbo: "have got", personas: 1, responde: "I"},
   He: {dibujos: ["img/icons/boy.png"], verbo: "has got", personas: 1},
   She: {dibujos: ["img/icons/girl.png"], verbo: "has got", personas: 1},
-  It: {dibujos: ["img/icons/robot.png"], verbo: "has got", personas: 1,
-       partes: ["eye", "ear", "mouth", "head", "arm", "hand", "leg", "foot", "elbow", "knee"]},
-  We: {dibujos: ["img/icons/we_boy.png", "img/icons/we_girl.png"], verbo: "have got", personas: 2},  // solo Unit 3
+  It: {dibujos: ["img/icons/robot.png"], verbo: "has got", personas: 1, partes: PARTES_ROBOT},
+  We: {verbo: "have got", personas: 2},  // solo Unit 3
   They: {dibujos: ["img/icons/boy.png", "img/icons/girl.png"], verbo: "have got", personas: 2},
 };
 const TODOS_SUJETOS = ["I", "You", "He", "She", "It", "They"];
 // To be con Feelings ("I am happy", "They are tired"): verbo de cada sujeto y qué cara pone
-// (la del niño o la de la niña de cada tarjeta de Feelings; They, las dos). Sin It: el robot no tiene caras
+// (la del niño o la de la niña de cada tarjeta de Feelings; They, las dos): con You, la del avatar; con I,
+// la del asistente (niña el del lazo, niño el del bigote). Sin It: el robot no tiene caras
 const SER = {I: "am", You: "are", He: "is", She: "is", They: "are"};
-const CARAS = {I: ["girl"], You: ["girl"], He: ["boy"], She: ["girl"], We: ["boy", "girl"], They: ["boy", "girl"]};
+const carasDe = sujeto => ({I: [voz.robot === "alan" ? "boy" : "girl"], You: [generoAvatar()], He: ["boy"], She: ["girl"]}[sujeto]
+                           || ["girl", "boy"]);
 // Negativas (Unit 2). Has got / hasn't got con los objetos de clase (con ✓ o ✗) y, con el robot,
 // las partes del cuerpo que no tiene. Is / isn't con las caras de Feelings
 const NO_TENER = {I: "haven't got", You: "haven't got", He: "hasn't got", She: "hasn't got",
@@ -156,8 +159,9 @@ function cargar(src) {
 const listas = new Map();  // src -> Image ya cargada (tras precargar todo)
 async function precargar() {
   const srcs = TARJETAS.flatMap(t => t.variantes || [t.archivo]).concat(
-    ["img/icons/hand_up.png", "img/icons/brush.png", "img/icons/boy.png", "img/icons/girl.png", "img/icons/robot.png",
-     "img/icons/me.png", "img/icons/you.png", "img/icons/we_boy.png", "img/icons/we_girl.png"]);
+    ["img/icons/hand_up.png", "img/icons/brush.png", "img/icons/boy.png", "img/icons/girl.png", "img/icons/robot.png"],
+    AVATARES.flatMap(a => [dibujoAvatar(a, "front"), dibujoAvatar(a, "side")]),
+    ROBOTS.flatMap(r => Object.keys(POSES).map(pose => cuerpoRobot(r, pose))));
   await Promise.all(srcs.map(async s => listas.set(s, await cargar(s))));
 }
 
@@ -299,10 +303,153 @@ const fraseNumero = (n, tarjeta) => `${capitalizar(NUMEROS[n - 1])} ${n === 1 ? 
 /** "a nose", "an eye", "two eyes" */
 const cuantas = (nombre, n) => n === 1 ? (/^[aeiou]/.test(nombre) ? "an " : "a ") + nombre : `${NUMEROS[n - 1]} ${plural(nombre)}`;
 
-/** El sujeto a la izquierda (el niño, la niña, el robot, el niño y la niña, o la niña
- * señalándose o señalándote) y, a la derecha, la parte del cuerpo n veces. */
-function componerPersona(sujeto, tarjeta, n) {
-  return componerSujeto(sujeto, Array(n).fill(tarjeta.archivo));
+/* ---------- Personajes: el avatar del niño y los asistentes ---------- */
+
+const AVATARES = ["boy1", "boy2", "boy3", "boy4", "girl1", "girl2", "girl3", "girl4"];
+const avatar = {elegido: leerAvatarGuardado()};  // null: todavía no ha elegido
+function leerAvatarGuardado() {
+  try {
+    const a = localStorage.getItem("avatar");
+    return AVATARES.includes(a) ? a : null;
+  } catch { return null; }
+}
+const avatarActual = () => avatar.elegido || AVATARES[0];
+const generoAvatar = () => avatarActual().slice(0, -1);
+/** El amigo que acompaña al avatar en el You de varios: el del mismo número, del otro sexo. */
+const otroAvatar = () => (generoAvatar() === "boy" ? "girl" : "boy") + avatarActual().slice(-1);
+const dibujoAvatar = (nombre, vista) => `img/icons/avatar_${nombre}_${vista}.png`;
+
+/** Posturas del asistente, que mira a la izquierda (al avatar): izquierda y derecha del dibujo, y brazos. */
+const POSES = {
+  yo: [24, 164, ["pecho"]],              // se señala a sí mismo
+  tu: [-8, 160, ["izquierda"]],           // señala al avatar
+  otros: [34, 214, ["derecha"]],         // señala a los que están detrás de él
+  nosotros: [24, 214, ["pecho", "derecha"]],
+};
+/** Asistente de cuerpo entero, de lado, en SVG (como imagen para el canvas). */
+function cuerpoRobot(robot, pose) {
+  const [x0, x1, brazos] = POSES[pose];
+  const N = "#282828", gris = "#c8d2dc", oscuro = "#aab7c4";
+  const tubo = (d, g = 13, color = gris) => `<path d="${d}" fill="none" stroke="${N}" stroke-width="${g + 7}" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${d}" fill="none" stroke="${color}" stroke-width="${g}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  // mano con el índice estirado, apuntando a la derecha; se gira hacia donde señala
+  const mano = (x, y, giro) => `<g transform="translate(${x} ${y}) rotate(${giro}) scale(1.2)" stroke="${N}" stroke-width="3.5" stroke-linejoin="round" fill="#f4f7fa">
+    <rect x="4" y="-9" width="23" height="9" rx="4.5"/><circle cx="0" cy="0" r="10.5"/><path d="M2 2 H9 M1 6 H7" stroke-width="2.5" stroke-linecap="round"/></g>`;
+  const dibujoBrazo = {
+    pecho: tubo("M116 136 L146 170 L122 160") + mano(118, 157, 200),
+    izquierda: tubo("M92 140 L62 144 L36 140") + mano(30, 139, 180),
+    derecha: tubo("M114 138 L142 146 L170 140") + mano(176, 139, 0),
+  };
+  const adorno = robot.adorno === "bigote"
+    ? `<path d="M84 66 C78 60 68 61 60 71 C68 69 76 72 84 70 C92 72 100 69 108 71 C100 61 90 60 84 66 Z" fill="#5a3a1e" stroke="${N}" stroke-width="1.5"/>`
+    : `<g stroke="${N}" stroke-width="2" stroke-linejoin="round" fill="#f06aa0"><path d="M122 20 L106 10 L108 32 Z"/><path d="M122 20 L138 10 L136 32 Z"/><circle cx="122" cy="20" r="5"/></g>`;
+  const ojo = (x, rx) => `<ellipse cx="${x}" cy="46" rx="${rx}" ry="10" fill="white" stroke="${N}" stroke-width="3.5"/><circle cx="${x - 3}" cy="46" r="4" fill="${N}"/>`;
+  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} 0 ${x1 - x0} 292" width="${(x1 - x0) * 2}" height="584">
+    ${tubo("M110 208 V262", 15, oscuro)}<path d="M120 284 H84 a12 13 0 0 1 12 -18 H120 Z" fill="${oscuro}" stroke="${N}" stroke-width="3.5" stroke-linejoin="round"/>
+    ${tubo("M92 208 V266", 15)}<path d="M102 289 H64 a13 14 0 0 1 13 -19 H102 Z" fill="${gris}" stroke="${N}" stroke-width="3.5" stroke-linejoin="round"/>
+    <rect x="90" y="92" width="20" height="24" fill="${oscuro}" stroke="${N}" stroke-width="3.5"/>
+    <rect x="72" y="112" width="56" height="100" rx="17" fill="${gris}" stroke="${N}" stroke-width="4"/>
+    <rect x="79" y="184" width="24" height="15" rx="4" fill="#8fcdf2" stroke="${N}" stroke-width="3"/>
+    <line x1="100" y1="6" x2="100" y2="20" stroke="${N}" stroke-width="4"/><circle cx="100" cy="9" r="7" fill="#e64646" stroke="${N}" stroke-width="2"/>
+    <rect x="54" y="20" width="90" height="76" rx="16" fill="${gris}" stroke="${N}" stroke-width="4"/>
+    <rect x="122" y="46" width="13" height="25" rx="4" fill="${N}"/>
+    ${ojo(68, 8)}${ojo(98, 10)}<line x1="68" y1="80" x2="100" y2="80" stroke="${N}" stroke-width="4" stroke-linecap="round"/>${adorno}
+    ${[...brazos].reverse().map(b => dibujoBrazo[b]).join("")}</svg>`);
+}
+
+/** Quién sale en el dibujo de un sujeto, de izquierda a derecha. El avatar y el asistente conversan, siempre
+ * en el mismo sitio; detrás del asistente, de quien hablan (He, She, It, They) o el otro asistente (We).
+ * foco: de quién se habla; habla: el bocadillo que le sale. varios: You con dos avatares. */
+function escena(sujeto, {varios = false, pregunta = false} = {}) {
+  const robot = ROBOTS.find(r => r.voz === voz.robot) || ROBOTS[0];
+  const otro = ROBOTS.find(r => r !== robot);
+  const yo = {src: dibujoAvatar(avatarActual(), "side"), alto: 1, foco: sujeto === "You"};
+  // Al estirar un brazo, la cabeza y los pies no quedan en medio del dibujo
+  const deRobot = (r, pose, resto) => {
+    const centro = (100 - POSES[pose][0]) / (POSES[pose][1] - POSES[pose][0]);
+    return {src: cuerpoRobot(r, pose), alto: 0.96, cabeza: centro, pies: centro, ...resto};
+  };
+  const asistente = (pose, foco = false) => deRobot(robot, pose, {foco, habla: pregunta ? "?" : "..."});
+  if (pregunta && sujeto !== "We") yo.habla = "...";  // contesta él
+  if (sujeto === "I") return [yo, asistente("yo", true)];
+  if (sujeto === "You") {
+    const amigo = {src: dibujoAvatar(otroAvatar(), "side"), alto: 1, foco: true};
+    return [...(varios ? [amigo] : []), yo, asistente("tu")];
+  }
+  if (sujeto === "We") {
+    return [yo, asistente("nosotros", true), deRobot(otro, "yo", {foco: true, habla: pregunta ? "..." : null})];
+  }
+  return [yo, asistente("otros"), ...SUJETOS[sujeto].dibujos.map((src, i) => ({src, alto: 1, foco: true, junto: i > 0}))];
+}
+
+/** Bocadillo con "?" o "..." sobre la cabeza del que habla; el pico, hacia abajo. */
+function pintarBocadillo(ctx, x, y, texto, k) {
+  const [w, h] = [64 * k, 44 * k];
+  ctx.save();
+  ctx.fillStyle = "white";
+  ctx.strokeStyle = "#282828";
+  ctx.lineWidth = 3.5;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - h - 10 * k, w, h, 14 * k);
+  ctx.stroke();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x - 9 * k, y - 11 * k); ctx.lineTo(x, y); ctx.lineTo(x + 9 * k, y - 11 * k);
+  ctx.stroke();
+  ctx.fill();
+  ctx.fillRect(x - 8 * k, y - 14 * k, 16 * k, 4 * k);
+  ctx.fillStyle = "#282828";
+  if (texto === "?") {
+    ctx.font = `bold ${34 * k}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("?", x, y - h / 2 - 8 * k);
+  } else {
+    for (const d of [-15, 0, 15]) {
+      ctx.beginPath();
+      ctx.arc(x + d * k, y - h / 2 - 10 * k, 4.5 * k, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/** Pinta la escena en el hueco [x0, x1] x [y0, y1], con los pies de todos a la misma altura. */
+function pintarEscena(ctx, figuras, x0, x1, y0, y1) {
+  const dibujos = figuras.map(f => listas.get(f.src));
+  const hueco = 0.015, bocadillo = 0.15;  // en proporción al alto de las figuras
+  const separacion = f => f.junto ? -0.05 : hueco;  // el niño y la niña de They, muy juntos
+  const anchoTotal = dibujos.reduce((t, d, i) => t + d.width / d.height * figuras[i].alto, 0) 
+    + figuras.slice(1).reduce((t, f) => t + separacion(f), 0);
+  const alto = Math.min((y1 - y0) / (1 + bocadillo), (x1 - x0) / anchoTotal);
+  const suelo = (y0 + y1) / 2 + alto * (1 + bocadillo) / 2 - 6;
+  let x = (x0 + x1 - anchoTotal * alto) / 2;
+  const puestos = figuras.map((f, i) => {
+    const h = alto * f.alto, w = h * dibujos[i].width / dibujos[i].height;
+    const p = {x, y: suelo - h, w, h};
+    x += w + (figuras[i + 1] ? separacion(figuras[i + 1]) * alto : 0);
+    return p;
+  });
+  // Una luz en el suelo bajo aquel de quien se habla
+  ctx.fillStyle = "#ffd94a";
+  figuras.forEach((f, i) => {
+    if (!f.foco) return;
+    const p = puestos[i];
+    ctx.beginPath();
+    ctx.ellipse(f.pies ? p.x + p.w * f.pies : p.x + p.w / 2, suelo - alto * 0.015, alto * 0.21, alto * 0.045, 0, 0, 2 * Math.PI);
+    ctx.fill();
+  });
+  figuras.forEach((f, i) => ctx.drawImage(dibujos[i], puestos[i].x, puestos[i].y, puestos[i].w, puestos[i].h));
+  figuras.forEach((f, i) => {
+    const p = puestos[i];
+    if (f.habla) pintarBocadillo(ctx, p.x + p.w * (f.cabeza || 0.5), p.y - 2, f.habla, alto * bocadillo / 58);
+  });
+}
+
+/** La conversación a la izquierda y, a la derecha, la parte del cuerpo n veces. */
+function componerPersona(sujeto, tarjeta, n, pregunta = false) {
+  return componerSujeto(sujeto, Array(n).fill(tarjeta.archivo), {pregunta});
 }
 
 /** ✓ verde o ✗ roja en un círculo, centrado en (x, y): la esquina de la tarjetita. */
@@ -332,10 +479,10 @@ function pintarMarca(ctx, x, y, r, si) {
 /** Dibujo de una tarjeta de Feelings con la cara del niño o de la niña. */
 const cara = (tarjeta, quien) => (tarjeta.variantes || []).find(a => a.includes(`.${quien}.`)) || tarjeta.archivo;
 
-/** El sujeto a la izquierda y, a la derecha, esos dibujos en tarjetitas (1 o 2 en columna;
+/** La conversación (ver escena) a la izquierda y, a la derecha, esos dibujos en tarjetitas (1 o 2 en columna;
  * 3 o 4 en dos columnas). Mismo tamaño que los demostrativos. grande: ocupan todo el hueco
  * (las caras de Feelings); si no, siempre el tamaño de una rejilla de 2 x 2. */
-function componerSujeto(sujeto, archivos, {grande = false, marca = null} = {}) {
+function componerSujeto(sujeto, archivos, {grande = false, marca = null, varios = false, pregunta = false} = {}) {
   const W = 800, H = 520;
   const lienzo = crear("canvas");
   lienzo.width = W;
@@ -343,21 +490,14 @@ function componerSujeto(sujeto, archivos, {grande = false, marca = null} = {}) {
   const ctx = lienzo.getContext("2d");
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, W, H);
-  const dibujos = SUJETOS[sujeto].dibujos.map(src => listas.get(src));
-  const fh = H * 0.9, anchos = dibujos.map(d => d.width * fh / d.height);
-  const juntos = anchos.reduce((a, b) => a + b, 0) + W * 0.02 * (dibujos.length - 1);
-  let x = W * 0.25 - juntos / 2;
-  dibujos.forEach((d, i) => {
-    ctx.drawImage(d, x, (H - fh) / 2, anchos[i], fh);
-    x += anchos[i] + W * 0.02;
-  });
+  pintarEscena(ctx, escena(sujeto, {varios, pregunta}), W * 0.015, W * 0.585, H * 0.03, H * 0.97);
   // Separador
   ctx.save();
   ctx.strokeStyle = "#d8c3a3";
   ctx.lineWidth = 3;
   ctx.setLineDash([14, 10]);
   ctx.beginPath();
-  ctx.moveTo(W * 0.52, H * 0.08); ctx.lineTo(W * 0.52, H * 0.92);
+  ctx.moveTo(W * 0.6, H * 0.08); ctx.lineTo(W * 0.6, H * 0.92);
   ctx.stroke();
   ctx.restore();
   // Sin grande, siempre el tamaño de una rejilla de 2 x 2, para que una sola no salga gigante
@@ -365,11 +505,11 @@ function componerSujeto(sujeto, archivos, {grande = false, marca = null} = {}) {
   if (!n) return lienzo;  // solo el sujeto: las tarjetas las pone quien llama (Unit 3)
   const obj = listas.get(archivos[0]);  // todos del mismo tamaño
   const columnas = n > 2 ? 2 : 1, filas = Math.min(n, 2);
-  const celdaW = W * 0.4 / (grande ? columnas : 2), celdaH = H * 0.86 / (grande ? filas : 2);
+  const celdaW = W * 0.37 / (grande ? columnas : 2), celdaH = H * 0.86 / (grande ? filas : 2);
   const esc = Math.min(celdaW * 0.78 / obj.width, celdaH * 0.74 / obj.height);
   const ow = obj.width * esc, oh = obj.height * esc;
   const huecoX = W * 0.05, huecoY = H * 0.08;
-  const x0 = W * 0.76 - (columnas * ow + (columnas - 1) * huecoX) / 2;
+  const x0 = W * 0.8 - (columnas * ow + (columnas - 1) * huecoX) / 2;
   const y0 = (H - (filas * oh + (filas - 1) * huecoY)) / 2;
   for (let i = 0; i < n; i++) {
     const c = Math.floor(i / filas), f = i % filas;
@@ -769,6 +909,8 @@ class VistaVocabulario {
     this.redimensionar();
   }
 
+  repintar() { this.mostrar(); }
+
   redimensionar() {
     const [w, h] = encajar(this.hueco, this.proporcion, 12);
     this.tarjeta.style.width = w + "px";
@@ -1155,14 +1297,14 @@ function nuevoCuerpo(tarjetas, estado, apartado) {
   if (!estado.frases || !estado.frases.length) estado.frases = barajar(frasesCuerpo(tarjetas, apartado));
   const actual = estado.frases.pop();
   const {sujeto, quien, verbo, tarjeta, n} = actual;
-  const lienzo = componerPersona(sujeto, tarjeta, n);
+  const dibujo = () => componerPersona(sujeto, tarjeta, n, Boolean(apartado.pregunta));
   const verbos = ["has got", "have got"];
   if (apartado.pregunta) {
     // Número (de one a four, ordenados) y la parte del cuerpo en singular o en plural
     return {
       opciones: [[quien], verbos, NUMEROS.slice(0, 4), [tarjeta.nombre, plural(tarjeta.nombre)]],
       correctas: [quien, verbo, NUMEROS[n - 1], n === 1 ? tarjeta.nombre : plural(tarjeta.nombre)],
-      pregunta: actual.pregunta, lienzo};
+      pregunta: actual.pregunta, dibujo};
   }
   // La otra opción: la misma parte con otro número (an eye / two eyes) o una parte distinta
   let otro;
@@ -1175,7 +1317,7 @@ function nuevoCuerpo(tarjetas, estado, apartado) {
   return {
     opciones: [apartado.sujetos, verbos, barajar([actual.objeto, otro])],
     correctas: [sujeto, verbo, actual.objeto],
-    lienzo};
+    dibujo};
 }
 
 /* ---------- Grammar > To be con Feelings (Unit 2) ---------- */
@@ -1185,7 +1327,7 @@ function frasesSer(tarjetas) {
   return tarjetas.flatMap(t => Object.keys(SER).map(sujeto =>
     ({sujeto, verbo: SER[sujeto], tarjeta: t, respuesta: `${sujeto} ${SER[sujeto]} ${t.nombre}`})));
 }
-const dibujoSer = f => componerSujeto(f.sujeto, CARAS[f.sujeto].map(q => cara(f.tarjeta, q)), {grande: true});
+const dibujoSer = f => componerSujeto(f.sujeto, carasDe(f.sujeto).map(q => cara(f.tarjeta, q)), {grande: true});
 
 /** Ejercicio nuevo de To be: {opciones, correctas, lienzo}. estado guarda las frases pendientes. */
 function nuevoSer(tarjetas, estado) {
@@ -1195,7 +1337,7 @@ function nuevoSer(tarjetas, estado) {
   return {
     opciones: [Object.keys(SER), ["am", "is", "are"], barajar([actual.tarjeta.nombre, otro])],
     correctas: [actual.sujeto, actual.verbo, actual.tarjeta.nombre],
-    lienzo: dibujoSer(actual)};
+    dibujo: () => dibujoSer(actual)};
 }
 
 /* ---------- Grammar > Negativas (Unit 2) ---------- */
@@ -1224,7 +1366,7 @@ function nuevoTener(tarjetas, estado) {
   return {
     opciones: [[f.sujeto], [SUJETOS[f.sujeto].verbo, NO_TENER[f.sujeto]], [f.objeto]],
     correctas: [f.sujeto, f.verbo, f.objeto],
-    lienzo: dibujoTener(f)};
+    dibujo: () => dibujoTener(f)};
 }
 
 /** Para estudiar: de cada objeto, un sujeto al azar con ✓ y otro con ✗, seguidos;
@@ -1249,7 +1391,7 @@ function nuevoSerNo(tarjetas) {
   return {
     opciones: [[sujeto], [SER[sujeto], NO_SER[sujeto]], [f.adjetivo]],
     correctas: [f.sujeto, f.verbo, f.adjetivo],
-    lienzo: dibujoSer(f)};
+    dibujo: () => dibujoSer(f)};
 }
 
 /** Para estudiar: de cada cara, con un sujeto al azar, "She is sad" y "She isn't happy" seguidos. */
@@ -1270,11 +1412,11 @@ const LABORABLES = ["Mo", "Tu", "We", "Th", "Fr"];
 
 /** Lo que hace el sujeto, dibujado a la izquierda, y a la derecha sus tarjetas (el día y la rutina)
  * una encima de otra. marca: ✓ / ✗ en la rutina; semana: 5 casillas de lunes a viernes con ✓ / ✗. */
-function componerRutina(sujeto, archivos, {marca = null, semana = null} = {}) {
-  const lienzo = componerSujeto(sujeto, []);
+function componerRutina(sujeto, archivos, {marca = null, semana = null, varios = false, pregunta = false} = {}) {
+  const lienzo = componerSujeto(sujeto, [], {varios, pregunta});
   const ctx = lienzo.getContext("2d");
   const W = lienzo.width, H = lienzo.height;
-  const [ax0, ax1] = [W * 0.56, W * 0.97];
+  const [ax0, ax1] = [W * 0.625, W * 0.98];
   const [ay0, ay1] = [H * 0.06, H * (semana ? 0.72 : 0.94)];
   const celdaH = (ay1 - ay0) / archivos.length;
   archivos.forEach((src, i) => {
@@ -1308,10 +1450,12 @@ function componerRutina(sujeto, archivos, {marca = null, semana = null} = {}) {
 }
 
 /** Datos comunes de una frase con rutina: el verbo y el resto ("play" + "football") y qué dibujo sale
- * (el niño con He, la niña con I, You y She; uno de los dos con We y They). */
+ * (el niño con He, la niña con She; con I y You, según el asistente y el avatar; uno de los dos con los demás).
+ * varios: la mitad de las veces, You son dos avatares (la frase es la misma). */
 function baseRutina(sujeto, t) {
   const [v, ...resto] = t.nombre.split(" ");
-  return {sujeto, tarjeta: t, v, resto: resto.join(" "), archivo: cara(t, azar(CARAS[sujeto]))};
+  const varios = sujeto === "You" && Math.random() < 0.5;
+  return {sujeto, tarjeta: t, v, resto: resto.join(" "), archivo: cara(t, azar(carasDe(sujeto))), varios};
 }
 const rutinasDe = tarjetas => tarjetas.filter(t => t.tipo === "routine");
 
@@ -1324,7 +1468,7 @@ const APARTADOS_RUTINA = [
      const b = baseRutina(s, t);
      const correctas = [s, formaVerbo(s, b.v), b.resto];
      return {texto: correctas.join(" "), correctas, opciones: [[s], [b.v, conS(b.v)], [b.resto]],
-             dibujo: () => componerRutina(s, [b.archivo])};
+             dibujo: () => componerRutina(s, [b.archivo], {varios: b.varios})};
    }))},
   {clave: "dontDoesnt", nombre: "Don't / doesn't", tipos: ["routine"], pasos: [1],
    // ✓ "He plays football" / ✗ "He doesn't play football"
@@ -1334,21 +1478,21 @@ const APARTADOS_RUTINA = [
      const correctas = [s, verbo, b.resto];
      return {texto: correctas.join(" "), correctas,
              opciones: [[s], [b.v, conS(b.v), `don't ${b.v}`, `doesn't ${b.v}`], [b.resto]],
-             dibujo: () => componerRutina(s, [b.archivo], {marca: si ? "si" : "no"})};
+             dibujo: () => componerRutina(s, [b.archivo], {marca: si ? "si" : "no", varios: b.varios})};
    })))},
   {clave: "doDoes", nombre: "Do / does?", tipos: ["routine"], pasos: [0, 2],
-   // "Does she play football?" ✓ "Yes, she does" / ✗ "No, she doesn't" (a "you" se contesta con "I")
+   // "Does she play football?" ✓ "Yes, she does" / ✗ "No, she doesn't" (a "you" se contesta con "I", o con "we" si son varios)
    frases: tarjetas => rutinasDe(tarjetas).flatMap(t => SUJETOS_RUTINA.filter(s => s !== "I").flatMap(s =>
      [true, false].map(si => {
        const b = baseRutina(s, t);
        const tercera = TERCERA.has(s);
        const pregunta = `${tercera ? "Does" : "Do"} ${s.toLowerCase()} ${t.nombre}?`;
-       const quien = s === "You" ? "I" : s.toLowerCase();
+       const quien = s === "You" ? (b.varios ? "we" : "I") : s.toLowerCase();
        const aux = tercera ? (si ? "does" : "doesn't") : (si ? "do" : "don't");
        const correctas = [si ? "Yes," : "No,", quien, aux];
        return {pregunta, texto: `${pregunta} ${correctas.join(" ")}`, correctas,
                opciones: [["Yes,", "No,"], [quien], ["do", "does", "don't", "doesn't"]],
-               dibujo: () => componerRutina(s, [b.archivo], {marca: si ? "si" : "no"})};
+               dibujo: () => componerRutina(s, [b.archivo], {marca: si ? "si" : "no", varios: b.varios, pregunta: true})};
      })))},
   {clave: "onDays", nombre: "On Mondays", tipos: ["routine", "day"], pasos: [0, 2],
    // "On Mondays I play football": el día del calendario y play o plays
@@ -1360,7 +1504,7 @@ const APARTADOS_RUTINA = [
        const otros = barajar(dias.filter(o => o !== d)).slice(0, 2);
        const opcionesDia = [d, ...otros].sort((x, y) => dias.indexOf(x) - dias.indexOf(y)).map(o => `On ${o.nombre}s`);
        return {texto: correctas.join(" "), correctas, opciones: [opcionesDia, [s], [b.v, conS(b.v)], [b.resto]],
-               dibujo: () => componerRutina(s, [d.archivo, b.archivo])};
+               dibujo: () => componerRutina(s, [d.archivo, b.archivo], {varios: b.varios})};
      })));
    }},
   {clave: "frecuencia", nombre: "Always / sometimes / never", tipos: ["routine"], pasos: [1, 2],
@@ -1371,7 +1515,7 @@ const APARTADOS_RUTINA = [
      const semana = adv === "always" ? Array(5).fill(true) : adv === "never" ? Array(5).fill(false) : algunos;
      const correctas = [s, adv, formaVerbo(s, b.v), b.resto];
      return {texto: correctas.join(" "), correctas, opciones: [[s], ADVERBIOS, [b.v, conS(b.v)], [b.resto]],
-             dibujo: () => componerRutina(s, [b.archivo], {semana})};
+             dibujo: () => componerRutina(s, [b.archivo], {semana, varios: b.varios})};
    })))},
 ];
 
@@ -1438,7 +1582,9 @@ class VistaFrasePrueba {
     // En el modo juego, cada etapa tiene un número fijo de intentos
     if (this.juego && this.hechas >= this.juego.intentos) return this.juego.alAcabar(this.aciertos);
     this.pregunta = null;  // solo algunos ejercicios traen pregunta (How many?)
+    this.dibujo = null;  // los que tienen personajes traen dibujo() en vez de lienzo, para poder repintarlos
     Object.assign(this, this.config.nuevo(this.tarjetas, this.estado));
+    if (this.dibujo) this.lienzo = this.dibujo();
     this.corregida = false;
     this.robot.ponerAnimo(null);
     // Los pasos que no se eligen en este nivel ya vienen puestos
@@ -1446,6 +1592,15 @@ class VistaFrasePrueba {
 
     this.marco.replaceChildren(this.lienzo);
     this.mostrar();
+    this.redimensionar();
+  }
+
+  /** Al cambiar de avatar o de asistente: el mismo ejercicio, con los nuevos. */
+  repintar() {
+    if (!this.dibujo) return;
+    this.lienzo = this.dibujo();
+    this.marco.replaceChildren(this.lienzo);
+    this.arrastre.actualizar();
     this.redimensionar();
   }
 
@@ -1596,6 +1751,39 @@ function mostrarSelector(alElegir) {
   document.addEventListener("keydown", teclaModal, true);
 }
 
+/** Elegir el avatar del niño: los ocho, de frente. Se recuerda; se cambia desde el menú. */
+function mostrarAvatares(alElegir) {
+  const elegir = nombre => {
+    document.removeEventListener("keydown", teclaModal, true);
+    fondo.remove();
+    avatar.elegido = nombre;
+    try { localStorage.setItem("avatar", nombre); } catch { /* sin almacenamiento: no pasa nada */ }
+    if (alElegir) alElegir();
+  };
+  const teclaModal = e => {
+    const n = Number(e.key);
+    if (n >= 1 && n <= AVATARES.length) elegir(AVATARES[n - 1]);
+    else if (e.key === "Enter" || e.key === " ") elegir(avatarActual());
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const caja = crear("div", {class: "modal selector", role: "dialog"},
+    crear("p", {}, "¿Quién eres tú?"),
+    crear("div", {class: "avatares"}, ...AVATARES.map(nombre =>
+      crear("button", {class: "elegir-avatar" + (nombre === avatar.elegido ? " ultimo" : ""), "aria-label": nombre,
+                       onclick: () => elegir(nombre)},
+            crear("img", {src: dibujoAvatar(nombre, "front"), alt: ""})))));
+  const fondo = crear("div", {class: "modal-fondo"}, caja);
+  document.body.append(fondo);
+  document.addEventListener("keydown", teclaModal, true);
+}
+
+/** Con otro avatar u otro asistente, lo que está en pantalla se vuelve a dibujar (el mapa, en su sitio). */
+function repintarPersonajes() {
+  if (vistaActual === mapa) mapa.entrar();
+  else if (vistaActual && vistaActual.repintar) vistaActual.repintar();
+}
+
 /* ---------- Menú y arranque ---------- */
 
 /** Frases para estudiar: las de cada objeto seguidas (this, these, that, those, o solo las del
@@ -1630,7 +1818,7 @@ for (const {clave, demos, pasos} of APARTADOS_DEMOSTRATIVOS) {
 for (const apartado of APARTADOS_CUERPO) {
   vistas[apartado.clave + "Estudio"] = new VistaVocabulario({
     preparar: tarjetas => barajar([...tarjetas]).flatMap(t => frasesCuerpo([t], apartado)),
-    dibujo: f => componerPersona(f.sujeto, f.tarjeta, f.n),
+    dibujo: f => componerPersona(f.sujeto, f.tarjeta, f.n, Boolean(f.pregunta)),
     texto: textoCuerpo,
     proporcion: 1.25, clase: "tarjeta-frase"});
   vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({
@@ -1659,7 +1847,7 @@ for (const apartado of APARTADOS_RUTINA) {
   vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({pasos: apartado.pasos, nuevo: (tarjetas, estado) => {
     if (!estado.frases || !estado.frases.length) estado.frases = barajar(apartado.frases(tarjetas));
     const f = estado.frases.pop();
-    return {opciones: f.opciones, correctas: f.correctas, pregunta: f.pregunta, lienzo: f.dibujo()};
+    return {opciones: f.opciones, correctas: f.correctas, pregunta: f.pregunta, dibujo: f.dibujo};
   }});
 }
 let vistaActual = null;
@@ -1720,9 +1908,10 @@ function construirMenu() {
       plegable(contenido, unidad, "unidad").append(...secciones.map(s => boton(s)));
     }
   }
-  // Abajo del todo: elegir otro asistente (otra voz)
-  menu.append(crear("div", {class: "menu-pie"}, crear("h2", {}, "Assistant"),
-              crear("button", {onclick: () => { abrirMenu(false); mostrarSelector(); }}, "Change assistant")));
+  // Abajo del todo: elegir otro avatar u otro asistente (otra voz)
+  menu.append(crear("div", {class: "menu-pie"}, crear("h2", {}, "Characters"),
+              crear("button", {onclick: () => { abrirMenu(false); mostrarAvatares(repintarPersonajes); }}, "Change avatar"),
+              crear("button", {onclick: () => { abrirMenu(false); mostrarSelector(repintarPersonajes); }}, "Change assistant")));
 }
 
 /** Cabecera que pliega y despliega su contenido (empieza plegado). Devuelve el contenido. */
@@ -1987,16 +2176,13 @@ function azarFijo(semilla) {
   };
 }
 
-/** El robot del usuario (con su lazo o su bigote) para el mapa. */
-const robotMapa = (opciones = {}) => {
-  const robot = crear("span", {class: "robot-mapa"});
-  robot.innerHTML = svgRobot({adorno: (ROBOTS.find(r => r.voz === voz.robot) || ROBOTS[0]).adorno, ...opciones});
-  return robot;
-};
+/** El avatar del niño, de frente, para el mapa. */
+const avatarMapa = () => crear("span", {class: "avatar-mapa"},
+                               crear("img", {src: dibujoAvatar(avatarActual(), "front"), alt: ""}));
 
 /** El mapa: un camino que baja serpenteando con una parada por etapa y el trofeo al final, entre
  * árboles, casas, montañas y ríos. Cada etapa se abre al acabar la anterior una vez (con las estrellas
- * que sean); las cerradas salen apagadas. El robot espera en la siguiente a la última acabada
+ * que sean); las cerradas salen apagadas. El avatar espera en la siguiente a la última acabada
  * y, al acabar la última, celebra junto al trofeo. */
 class VistaMapa {
   constructor() {
@@ -2143,20 +2329,20 @@ class VistaMapa {
       boton.style.left = x + "%";
       boton.style.top = y + "px";
       if (i === aqui) {
-        boton.append(robotMapa());
+        boton.append(avatarMapa());
         actual = boton;
       }
       this.camino.append(boton);
     });
-    // Al final, el trofeo con todas las estrellas conseguidas; tras la última etapa, el robot celebra a su lado
+    // Al final, el trofeo con todas las estrellas conseguidas; tras la última etapa, el avatar celebra a su lado
     const total = estrellas.reduce((a, b) => a + b, 0);
     const [x, y] = puntos[etapas.length];
     const trofeo = crear("div", {class: "trofeo" + (estrellas.every(n => n > 0) ? " ganado" : "")},
       crear("span", {class: "copa"}, "🏆"), crear("span", {}, `★ ${total} / ${etapas.length * 3}`));
     if (enTrofeo) {
-      const robot = robotMapa({animo: "feliz", boca: true});
-      robot.classList.add("celebra");
-      trofeo.append(robot);
+      const figura = avatarMapa();
+      figura.classList.add("celebra");
+      trofeo.append(figura);
       actual = trofeo;
     }
     trofeo.style.color = tema.texto || "";  // el total de estrellas, legible sobre el suelo
@@ -2176,7 +2362,7 @@ const mapa = new VistaMapa();
 
 /** Empieza el juego de una unidad desde el menú: el robot, vacío y con más aguante (30). */
 /** Al entrar en el Game de una unidad se eligen las etapas del mapa (todas marcadas al principio)
- * o se sigue con la última partida (mismas etapas, el robot donde se quedó). */
+ * o se sigue con la última partida (mismas etapas, el avatar donde se quedó). */
 function entrarJuego(unidad, boton) {
   callar();
   abrirMenu(false);
@@ -2281,7 +2467,7 @@ function acabarEtapa(i, aciertos) {
   const clave = claveJuego(unidad, etapas[i].clave);
   const antes = Number(leerJuego(clave, 0));
   if (n > antes || leerJuego(clave, null) === null) guardarJuego(clave, n);  // la primera vez, aunque sean 0
-  // Siempre se vuelve al mapa, con el robot en la siguiente etapa (tras la última, junto al trofeo)
+  // Siempre se vuelve al mapa, con el avatar en la siguiente etapa (tras la última, junto al trofeo)
   guardarJuego(claveJuego(unidad, "ultima"), i + 1);
   mostrarMapa();
   const cerrar = () => {
@@ -2341,8 +2527,10 @@ document.addEventListener("visibilitychange", () => {
 
 precargar().then(() => {
   construirMenu();
-  // Primero se elige robot; después, como no hay nada elegido, se enseña el menú
-  mostrarSelector(() => abrirMenu(true));
+  // Primero se elige robot (y la primera vez, antes, el avatar); después, como no hay nada elegido, el menú
+  const robot = () => mostrarSelector(() => abrirMenu(true));
+  if (avatar.elegido) robot();
+  else mostrarAvatares(robot);
 });
 
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
