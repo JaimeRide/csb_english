@@ -321,10 +321,10 @@ const dibujoAvatar = (nombre, vista) => `img/icons/avatar_${nombre}_${vista}.png
 
 /** Posturas del asistente, que mira a la izquierda (al avatar): izquierda y derecha del dibujo, y brazos. */
 const POSES = {
-  yo: [24, 164, ["pecho"]],              // se señala a sí mismo
+  yo: [12, 164, ["pecho"]],              // se señala a sí mismo, con el codo hacia el avatar
   tu: [-8, 160, ["izquierda"]],           // señala al avatar
   otros: [34, 214, ["derecha"]],         // señala a los que están detrás de él
-  nosotros: [24, 214, ["pecho", "derecha"]],
+  nosotros: [12, 214, ["pecho", "derecha"]],
 };
 /** Asistente de cuerpo entero, de lado, en SVG (como imagen para el canvas). */
 function cuerpoRobot(robot, pose) {
@@ -336,7 +336,7 @@ function cuerpoRobot(robot, pose) {
   const mano = (x, y, giro) => `<g transform="translate(${x} ${y}) rotate(${giro}) scale(1.2)" stroke="${N}" stroke-width="3.5" stroke-linejoin="round" fill="#f4f7fa">
     <rect x="4" y="-9" width="23" height="9" rx="4.5"/><circle cx="0" cy="0" r="10.5"/><path d="M2 2 H9 M1 6 H7" stroke-width="2.5" stroke-linecap="round"/></g>`;
   const dibujoBrazo = {
-    pecho: tubo("M116 136 L146 170 L122 160") + mano(118, 157, 200),
+    pecho: tubo("M92 132 L34 144 L58 174") + mano(64, 175, -18),  // el codo, hacia el avatar, y la mano de vuelta al pecho
     izquierda: tubo("M92 140 L62 144 L36 140") + mano(30, 139, 180),
     derecha: tubo("M114 138 L142 146 L170 140") + mano(176, 139, 0),
   };
@@ -349,7 +349,7 @@ function cuerpoRobot(robot, pose) {
     ${tubo("M92 208 V266", 15)}<path d="M102 289 H64 a13 14 0 0 1 13 -19 H102 Z" fill="${gris}" stroke="${N}" stroke-width="3.5" stroke-linejoin="round"/>
     <rect x="90" y="92" width="20" height="24" fill="${oscuro}" stroke="${N}" stroke-width="3.5"/>
     <rect x="72" y="112" width="56" height="100" rx="17" fill="${gris}" stroke="${N}" stroke-width="4"/>
-    <rect x="79" y="184" width="24" height="15" rx="4" fill="#8fcdf2" stroke="${N}" stroke-width="3"/>
+    <rect x="92" y="188" width="24" height="15" rx="4" fill="#8fcdf2" stroke="${N}" stroke-width="3"/>
     <line x1="100" y1="6" x2="100" y2="20" stroke="${N}" stroke-width="4"/><circle cx="100" cy="9" r="7" fill="#e64646" stroke="${N}" stroke-width="2"/>
     <rect x="54" y="20" width="90" height="76" rx="16" fill="${gris}" stroke="${N}" stroke-width="4"/>
     <rect x="122" y="46" width="13" height="25" rx="4" fill="${N}"/>
