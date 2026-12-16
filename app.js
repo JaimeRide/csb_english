@@ -358,8 +358,9 @@ function cuerpoRobot(robot, pose) {
 
 /** Quién sale en el dibujo de un sujeto, de izquierda a derecha. El avatar y el asistente conversan, siempre
  * en el mismo sitio; detrás del asistente, de quien hablan (He, She, It, They) o el otro asistente (We).
- * foco: de quién se habla; habla: el bocadillo que le sale. varios: You con dos avatares. */
-function escena(sujeto, {varios = false, pregunta = false} = {}) {
+ * foco: de quién se habla; dice: de él sale el bocadillo grande; habla: el bocadillo pequeño del que contesta
+ * a una pregunta ("...", o "si" / "no"). varios: You con dos avatares. */
+function escena(sujeto, {varios = false, pregunta = false, respuesta = "..."} = {}) {
   const robot = ROBOTS.find(r => r.voz === voz.robot) || ROBOTS[0];
   const otro = ROBOTS.find(r => r !== robot);
   const yo = {src: dibujoAvatar(avatarActual(), "side"), alto: 1, foco: sujeto === "You"};
@@ -368,20 +369,20 @@ function escena(sujeto, {varios = false, pregunta = false} = {}) {
     const centro = (100 - POSES[pose][0]) / (POSES[pose][1] - POSES[pose][0]);
     return {src: cuerpoRobot(r, pose), alto: 0.96, cabeza: centro, pies: centro, ...resto};
   };
-  const asistente = (pose, foco = false) => deRobot(robot, pose, {foco, habla: pregunta ? "?" : "..."});
-  if (pregunta && sujeto !== "We") yo.habla = "...";  // contesta él
+  const asistente = (pose, foco = false) => deRobot(robot, pose, {foco, dice: true});
+  if (pregunta && sujeto !== "We") yo.habla = respuesta;  // contesta él
   if (sujeto === "I") return [yo, asistente("yo", true)];
   if (sujeto === "You") {
     const amigo = {src: dibujoAvatar(otroAvatar(), "side"), alto: 1, foco: true};
     return [...(varios ? [amigo] : []), yo, asistente("tu")];
   }
   if (sujeto === "We") {
-    return [yo, asistente("yo", true), deRobot(otro, "yo", {foco: true, habla: pregunta ? "..." : null})];
+    return [yo, asistente("yo", true), deRobot(otro, "yo", {foco: true, habla: pregunta ? respuesta : null})];
   }
   return [yo, asistente("otros"), ...SUJETOS[sujeto].dibujos.map((src, i) => ({src, alto: 1, foco: true, junto: i > 0}))];
 }
 
-/** Bocadillo con "?" o "..." sobre la cabeza del que habla; el pico, hacia abajo. */
+/** Bocadillo pequeño con "...", ✓ ("si") o ✗ ("no") sobre la cabeza del que habla; el pico, hacia abajo. */
 function pintarBocadillo(ctx, x, y, texto, k) {
   const [w, h] = [64 * k, 44 * k];
   ctx.save();
@@ -399,11 +400,8 @@ function pintarBocadillo(ctx, x, y, texto, k) {
   ctx.fill();
   ctx.fillRect(x - 8 * k, y - 14 * k, 16 * k, 4 * k);
   ctx.fillStyle = "#282828";
-  if (texto === "?") {
-    ctx.font = `bold ${34 * k}px sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("?", x, y - h / 2 - 8 * k);
+  if (texto !== "...") {
+    pintarMarca(ctx, x, y - h / 2 - 10 * k, 16 * k, texto === "si");
   } else {
     for (const d of [-15, 0, 15]) {
       ctx.beginPath();
@@ -414,18 +412,25 @@ function pintarBocadillo(ctx, x, y, texto, k) {
   ctx.restore();
 }
 
-/** Pinta la escena en el hueco [x0, x1] x [y0, y1], con los pies de todos a la misma altura. */
-function pintarEscena(ctx, figuras, x0, x1, y0, y1) {
-  const dibujos = figuras.map(f => listas.get(f.src));
-  const hueco = 0.015, bocadillo = 0.15;  // en proporción al alto de las figuras
-  const separacion = f => f.junto ? -0.05 : hueco;  // el niño y la niña de They, muy juntos
-  const anchoTotal = dibujos.reduce((t, d, i) => t + d.width / d.height * figuras[i].alto, 0) 
-    + figuras.slice(1).reduce((t, f) => t + separacion(f), 0);
-  const alto = Math.min((y1 - y0) / (1 + bocadillo), (x1 - x0) / anchoTotal);
-  const suelo = (y0 + y1) / 2 + alto * (1 + bocadillo) / 2 - 6;
-  let x = (x0 + x1 - anchoTotal * alto) / 2;
+// Sobre las cabezas, para el pico del bocadillo grande y los bocadillos pequeños; en proporción al alto
+const AIRE = 0.1;
+const altoBocadillo = texto => texto === "..." ? 0.15 : 0.23;  // el ✓ y el ✗, más grandes: son la respuesta
+
+/** Alto de las figuras para que quepan en ancho x alto, contando el aire de encima. */
+function medirEscena(figuras, ancho, alto) {
+  const separacion = f => f.junto ? -0.05 : 0.015;  // el niño y la niña de They, muy juntos
+  const anchos = figuras.map(f => { const d = listas.get(f.src); return d.width / d.height * f.alto; });
+  const total = anchos.reduce((t, a) => t + a, 0) + figuras.slice(1).reduce((t, f) => t + separacion(f), 0);
+  const aire = Math.max(AIRE, ...figuras.filter(f => f.habla).map(f => altoBocadillo(f.habla) + 0.04));
+  return {anchos, separacion, total, aire, alto: Math.min(alto / (1 + aire), ancho / total)};
+}
+
+/** Pinta la escena centrada en cx, con los pies de todos en el suelo. Devuelve la punta de la antena
+ * del que dice la frase: de ahí sale el bocadillo grande. */
+function pintarEscena(ctx, figuras, {anchos, separacion, total, alto}, cx, suelo) {
+  let x = cx - total * alto / 2;
   const puestos = figuras.map((f, i) => {
-    const h = alto * f.alto, w = h * dibujos[i].width / dibujos[i].height;
+    const h = alto * f.alto, w = alto * anchos[i];
     const p = {x, y: suelo - h, w, h};
     x += w + (figuras[i + 1] ? separacion(figuras[i + 1]) * alto : 0);
     return p;
@@ -436,19 +441,42 @@ function pintarEscena(ctx, figuras, x0, x1, y0, y1) {
     if (!f.foco) return;
     const p = puestos[i];
     ctx.beginPath();
-    ctx.ellipse(f.pies ? p.x + p.w * f.pies : p.x + p.w / 2, suelo - alto * 0.015, alto * 0.21, alto * 0.045, 0, 0, 2 * Math.PI);
+    ctx.ellipse(p.x + p.w * (f.pies || 0.5), suelo - alto * 0.015, alto * 0.21, alto * 0.045, 0, 0, 2 * Math.PI);
     ctx.fill();
   });
-  figuras.forEach((f, i) => ctx.drawImage(dibujos[i], puestos[i].x, puestos[i].y, puestos[i].w, puestos[i].h));
+  const cabeza = i => [puestos[i].x + puestos[i].w * (figuras[i].cabeza || 0.5), puestos[i].y - 2];
   figuras.forEach((f, i) => {
-    const p = puestos[i];
-    if (f.habla) pintarBocadillo(ctx, p.x + p.w * (f.cabeza || 0.5), p.y - 2, f.habla, alto * bocadillo / 58);
+    ctx.drawImage(listas.get(f.src), puestos[i].x, puestos[i].y, puestos[i].w, puestos[i].h);
+    if (f.habla) pintarBocadillo(ctx, ...cabeza(i), f.habla, alto * altoBocadillo(f.habla) / 58);
   });
+  return cabeza(figuras.findIndex(f => f.dice));
 }
 
-/** La conversación a la izquierda y, a la derecha, la parte del cuerpo n veces. */
+/** Bocadillo grande en [x, x + w] x [y, y + h], con el pico hasta (px, py). */
+function pintarBocadilloGrande(ctx, x, y, w, h, px, py) {
+  const r = 34, base = 26, abajo = y + h;
+  const c = Math.max(x + r + base, Math.min(px, x + w - r - base));
+  ctx.save();
+  ctx.fillStyle = "white";
+  ctx.strokeStyle = "#282828";
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, abajo, r);
+  ctx.arcTo(x + w, abajo, x, abajo, r);
+  ctx.lineTo(c + base, abajo); ctx.lineTo(px, py); ctx.lineTo(c - base, abajo);
+  ctx.arcTo(x, abajo, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** La conversación, con la parte del cuerpo n veces en el bocadillo. */
 function componerPersona(sujeto, tarjeta, n, pregunta = false) {
-  return componerSujeto(sujeto, Array(n).fill(tarjeta.archivo), {pregunta});
+  return componerSujeto(sujeto, Array(n).fill(tarjeta.archivo), {pregunta, grande: false});
 }
 
 /** ✓ verde o ✗ roja en un círculo, centrado en (x, y): la esquina de la tarjetita. */
@@ -478,44 +506,85 @@ function pintarMarca(ctx, x, y, r, si) {
 /** Dibujo de una tarjeta de Feelings con la cara del niño o de la niña. */
 const cara = (tarjeta, quien) => (tarjeta.variantes || []).find(a => a.includes(`.${quien}.`)) || tarjeta.archivo;
 
-/** La conversación (ver escena) a la izquierda y, a la derecha, esos dibujos en tarjetitas (1 o 2 en columna;
- * 3 o 4 en dos columnas). Mismo tamaño que los demostrativos. grande: ocupan todo el hueco
- * (las caras de Feelings); si no, siempre el tamaño de una rejilla de 2 x 2. */
-function componerSujeto(sujeto, archivos, {grande = false, marca = null, varios = false, pregunta = false} = {}) {
-  const W = 800, H = 520;
+const LABORABLES = ["Mo", "Tu", "We", "Th", "Fr"];
+const SEMANA = {width: 400, height: 110};
+
+/** 5 casillas de lunes a viernes, cada una con su ✓ o su ✗. */
+function pintarSemana(ctx, semana, x, y, w, h) {
+  const hueco = w * 0.02, cw = (w - hueco * 4) / 5;
+  LABORABLES.forEach((d, i) => {
+    const cx = x + i * (cw + hueco);
+    ctx.fillStyle = "white";
+    ctx.strokeStyle = "#282828";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(cx, y, cw, h, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#555";
+    ctx.font = `bold ${h * 0.25}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText(d, cx + cw / 2, y + h * 0.3);
+    pintarMarca(ctx, cx + cw / 2, y + h * 0.66, h * 0.23, semana[i]);
+  });
+}
+
+const ALTO_PERSONAS = 740;  // alto del lienzo de los ejercicios con personajes (ancho, 800)
+
+/** El avatar y el asistente conversan (ver escena) y encima, en un bocadillo grande que sale del asistente,
+ * lo que dice: esos dibujos, en fila. grande: ocupan todo el bocadillo; si no, siempre el mismo
+ * tamaño, haya los que haya. marca: ✓ / ✗ en el último dibujo o, si es una pregunta, en el bocadillo
+ * del que contesta. semana: además, 5 casillas de lunes a viernes con ✓ / ✗. */
+function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana = null, varios = false, pregunta = false} = {}) {
+  const W = 800, H = ALTO_PERSONAS, margen = 8, relleno = 32, hueco = 36;
   const lienzo = crear("canvas");
   lienzo.width = W;
   lienzo.height = H;
   const ctx = lienzo.getContext("2d");
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, W, H);
-  pintarEscena(ctx, escena(sujeto, {varios, pregunta}), W * 0.015, W * 0.585, H * 0.03, H * 0.97);
-  // Separador
-  ctx.save();
-  ctx.strokeStyle = "#d8c3a3";
-  ctx.lineWidth = 3;
-  ctx.setLineDash([14, 10]);
-  ctx.beginPath();
-  ctx.moveTo(W * 0.6, H * 0.08); ctx.lineTo(W * 0.6, H * 0.92);
-  ctx.stroke();
-  ctx.restore();
-  // Sin grande, siempre el tamaño de una rejilla de 2 x 2, para que una sola no salga gigante
-  const n = archivos.length;
-  if (!n) return lienzo;  // solo el sujeto: las tarjetas las pone quien llama (Unit 3)
-  const obj = listas.get(archivos[0]);  // todos del mismo tamaño
-  const columnas = n > 2 ? 2 : 1, filas = Math.min(n, 2);
-  const celdaW = W * 0.37 / (grande ? columnas : 2), celdaH = H * 0.86 / (grande ? filas : 2);
-  const esc = Math.min(celdaW * 0.78 / obj.width, celdaH * 0.74 / obj.height);
-  const ow = obj.width * esc, oh = obj.height * esc;
-  const huecoX = W * 0.05, huecoY = H * 0.08;
-  const x0 = W * 0.8 - (columnas * ow + (columnas - 1) * huecoX) / 2;
-  const y0 = (H - (filas * oh + (filas - 1) * huecoY)) / 2;
-  for (let i = 0; i < n; i++) {
-    const c = Math.floor(i / filas), f = i % filas;
-    const x = x0 + c * (ow + huecoX), y = y0 + f * (oh + huecoY);
-    tarjetita(ctx, listas.get(archivos[i]), x, y, ow, oh);
-    if (marca) pintarMarca(ctx, x + ow + oh * 0.02, y - oh * 0.02, Math.min(ow, oh) * 0.17, marca === "si");
-  }
+
+  // Lo que va dentro del bocadillo, con su tamaño
+  const anchoInterrogacion = pregunta ? 70 : 0;
+  const libre = W - 2 * (margen + relleno) - (pregunta ? anchoInterrogacion + hueco : 0) - (semana ? SEMANA.width + hueco : 0);
+  const celda = grande ? (libre - hueco * (archivos.length - 1)) / archivos.length : 135;
+  const piezas = archivos.map(src => {
+    const img = listas.get(src);
+    const esc = Math.min(celda / img.width, (grande ? 235 : 150) / img.height);
+    return {img, w: img.width * esc, h: img.height * esc};
+  });
+  if (semana) piezas.push({semana, w: SEMANA.width, h: SEMANA.height});
+  if (pregunta) piezas.push({interrogacion: true, w: anchoInterrogacion, h: 110});
+  const dentro = piezas.reduce((t, p) => t + p.w, 0) + hueco * (piezas.length - 1);
+  const bw = Math.max(dentro + 2 * relleno, 300), bh = Math.max(...piezas.map(p => p.h)) + 2 * relleno;
+
+  // Todo junto, centrado a lo alto
+  const figuras = escena(sujeto, {varios, pregunta, respuesta: pregunta && marca ? marca : "..."});
+  const medidas = medirEscena(figuras, W - 2 * margen, H - 3 * margen - bh);
+  const by = (H - bh - medidas.alto * (1 + medidas.aire)) / 2;
+  const [px, py] = pintarEscena(ctx, figuras, medidas, W / 2, by + bh + medidas.alto * (1 + medidas.aire) - margen / 2);
+  // El bocadillo, centrado, pero siempre por encima del que habla
+  const bx = Math.max(margen, Math.min(W - margen - bw, Math.max(px + 70 - bw, Math.min(px - 70, (W - bw) / 2))));
+  pintarBocadilloGrande(ctx, bx, by, bw, bh, px, py - 4);
+
+  let x = bx + (bw - dentro) / 2;
+  piezas.forEach(({img, interrogacion, w, h}, i) => {
+    const y = by + (bh - h) / 2;
+    if (img) {
+      ctx.drawImage(img, x, y, w, h);
+      if (marca && !pregunta && i === archivos.length - 1) pintarMarca(ctx, x + w, y + h * 0.04, Math.min(w, h) * 0.16, marca === "si");
+    } else if (interrogacion) {
+      ctx.fillStyle = "#282828";
+      ctx.font = "bold 130px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("?", x + w / 2, by + bh / 2 + 6);
+      ctx.textBaseline = "alphabetic";
+    } else {
+      pintarSemana(ctx, semana, x, y, w, h);
+    }
+    x += w + hueco;
+  });
   return lienzo;
 }
 
@@ -1326,7 +1395,7 @@ function frasesSer(tarjetas) {
   return tarjetas.flatMap(t => Object.keys(SER).map(sujeto =>
     ({sujeto, verbo: SER[sujeto], tarjeta: t, respuesta: `${sujeto} ${SER[sujeto]} ${t.nombre}`})));
 }
-const dibujoSer = f => componerSujeto(f.sujeto, carasDe(f.sujeto).map(q => cara(f.tarjeta, q)), {grande: true});
+const dibujoSer = f => componerSujeto(f.sujeto, carasDe(f.sujeto).map(q => cara(f.tarjeta, q)));
 
 /** Ejercicio nuevo de To be: {opciones, correctas, lienzo}. estado guarda las frases pendientes. */
 function nuevoSer(tarjetas, estado) {
@@ -1356,7 +1425,7 @@ function frasesTener(tarjetas) {
   });
 }
 const dibujoTener = f => componerSujeto(f.sujeto, [f.tarjeta.archivo],
-  {grande: true, marca: f.tiene ? "si" : "no"});
+  {marca: f.tiene ? "si" : "no"});
 
 /** Ejercicio nuevo de Has got / hasn't got. estado guarda las frases pendientes. */
 function nuevoTener(tarjetas, estado) {
@@ -1407,46 +1476,6 @@ const VERBOS_S = {have: "has", go: "goes", do: "does", watch: "watches"};  // ig
 const conS = v => VERBOS_S[v] || v + "s";
 const formaVerbo = (sujeto, v) => TERCERA.has(sujeto) ? conS(v) : v;
 const ADVERBIOS = ["always", "sometimes", "never"];
-const LABORABLES = ["Mo", "Tu", "We", "Th", "Fr"];
-
-/** Lo que hace el sujeto, dibujado a la izquierda, y a la derecha sus tarjetas (el día y la rutina)
- * una encima de otra. marca: ✓ / ✗ en la rutina; semana: 5 casillas de lunes a viernes con ✓ / ✗. */
-function componerRutina(sujeto, archivos, {marca = null, semana = null, varios = false, pregunta = false} = {}) {
-  const lienzo = componerSujeto(sujeto, [], {varios, pregunta});
-  const ctx = lienzo.getContext("2d");
-  const W = lienzo.width, H = lienzo.height;
-  const [ax0, ax1] = [W * 0.625, W * 0.98];
-  const [ay0, ay1] = [H * 0.06, H * (semana ? 0.72 : 0.94)];
-  const celdaH = (ay1 - ay0) / archivos.length;
-  archivos.forEach((src, i) => {
-    const img = listas.get(src);
-    const esc = Math.min((ax1 - ax0) * 0.9 / img.width, celdaH * 0.88 / img.height);
-    const [w, h] = [img.width * esc, img.height * esc];
-    const [x, y] = [(ax0 + ax1 - w) / 2, ay0 + i * celdaH + (celdaH - h) / 2];
-    tarjetita(ctx, img, x, y, w, h);
-    if (marca && i === archivos.length - 1) pintarMarca(ctx, x + w, y, Math.min(w, h) * 0.16, marca === "si");
-  });
-  if (semana) {
-    const n = LABORABLES.length, hueco = 8, cw = ((ax1 - ax0) - hueco * (n - 1)) / n;
-    const [y0, y1] = [H * 0.76, H * 0.95];
-    LABORABLES.forEach((d, i) => {
-      const x = ax0 + i * (cw + hueco);
-      ctx.fillStyle = "white";
-      ctx.strokeStyle = "#282828";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(x, y0, cw, y1 - y0, 8);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#555";
-      ctx.font = "bold 18px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(d, x + cw / 2, y0 + 22);
-      pintarMarca(ctx, x + cw / 2, y0 + (y1 - y0) * 0.66, Math.min(cw, y1 - y0) * 0.27, semana[i]);
-    });
-  }
-  return lienzo;
-}
 
 /** Datos comunes de una frase con rutina: el verbo y el resto ("play" + "football") y qué dibujo sale
  * (el niño con He, la niña con She; con I y You, según el asistente y el avatar; uno de los dos con los demás).
@@ -1467,7 +1496,7 @@ const APARTADOS_RUTINA = [
      const b = baseRutina(s, t);
      const correctas = [s, formaVerbo(s, b.v), b.resto];
      return {texto: correctas.join(" "), correctas, opciones: [[s], [b.v, conS(b.v)], [b.resto]],
-             dibujo: () => componerRutina(s, [b.archivo], {varios: b.varios})};
+             dibujo: () => componerSujeto(s, [b.archivo], {varios: b.varios})};
    }))},
   {clave: "dontDoesnt", nombre: "Don't / doesn't", tipos: ["routine"], pasos: [1],
    // ✓ "He plays football" / ✗ "He doesn't play football"
@@ -1477,7 +1506,7 @@ const APARTADOS_RUTINA = [
      const correctas = [s, verbo, b.resto];
      return {texto: correctas.join(" "), correctas,
              opciones: [[s], [b.v, conS(b.v), `don't ${b.v}`, `doesn't ${b.v}`], [b.resto]],
-             dibujo: () => componerRutina(s, [b.archivo], {marca: si ? "si" : "no", varios: b.varios})};
+             dibujo: () => componerSujeto(s, [b.archivo], {marca: si ? "si" : "no", varios: b.varios})};
    })))},
   {clave: "doDoes", nombre: "Do / does?", tipos: ["routine"], pasos: [0, 2],
    // "Does she play football?" ✓ "Yes, she does" / ✗ "No, she doesn't" (a "you" se contesta con "I", o con "we" si son varios)
@@ -1491,7 +1520,7 @@ const APARTADOS_RUTINA = [
        const correctas = [si ? "Yes," : "No,", quien, aux];
        return {pregunta, texto: `${pregunta} ${correctas.join(" ")}`, correctas,
                opciones: [["Yes,", "No,"], [quien], ["do", "does", "don't", "doesn't"]],
-               dibujo: () => componerRutina(s, [b.archivo], {marca: si ? "si" : "no", varios: b.varios, pregunta: true})};
+               dibujo: () => componerSujeto(s, [b.archivo], {marca: si ? "si" : "no", varios: b.varios, pregunta: true})};
      })))},
   {clave: "onDays", nombre: "On Mondays", tipos: ["routine", "day"], pasos: [0, 2],
    // "On Mondays I play football": el día del calendario y play o plays
@@ -1503,7 +1532,7 @@ const APARTADOS_RUTINA = [
        const otros = barajar(dias.filter(o => o !== d)).slice(0, 2);
        const opcionesDia = [d, ...otros].sort((x, y) => dias.indexOf(x) - dias.indexOf(y)).map(o => `On ${o.nombre}s`);
        return {texto: correctas.join(" "), correctas, opciones: [opcionesDia, [s], [b.v, conS(b.v)], [b.resto]],
-               dibujo: () => componerRutina(s, [d.archivo, b.archivo], {varios: b.varios})};
+               dibujo: () => componerSujeto(s, [d.archivo, b.archivo], {varios: b.varios})};
      })));
    }},
   {clave: "frecuencia", nombre: "Always / sometimes / never", tipos: ["routine"], pasos: [1, 2],
@@ -1514,7 +1543,7 @@ const APARTADOS_RUTINA = [
      const semana = adv === "always" ? Array(5).fill(true) : adv === "never" ? Array(5).fill(false) : algunos;
      const correctas = [s, adv, formaVerbo(s, b.v), b.resto];
      return {texto: correctas.join(" "), correctas, opciones: [[s], ADVERBIOS, [b.v, conS(b.v)], [b.resto]],
-             dibujo: () => componerRutina(s, [b.archivo], {semana, varios: b.varios})};
+             dibujo: () => componerSujeto(s, [b.archivo], {semana, varios: b.varios})};
    })))},
 ];
 
@@ -1644,7 +1673,7 @@ class VistaFrasePrueba {
 
   redimensionar() {
     if (!this.lienzo) return;
-    const [w, h] = encajar(this.hueco, 800 / 520, 40);
+    const [w, h] = encajar(this.hueco, this.lienzo.width / this.lienzo.height, 40);
     this.lienzo.style.width = w + "px";
     this.lienzo.style.height = h + "px";
   }
@@ -1819,7 +1848,7 @@ for (const apartado of APARTADOS_CUERPO) {
     preparar: tarjetas => barajar([...tarjetas]).flatMap(t => frasesCuerpo([t], apartado)),
     dibujo: f => componerPersona(f.sujeto, f.tarjeta, f.n, Boolean(f.pregunta)),
     texto: textoCuerpo,
-    proporcion: 1.25, clase: "tarjeta-frase"});
+    proporcion: 0.92, clase: "tarjeta-frase"});
   vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({
     pasos: apartado.pasos, nuevo: (t, estado) => nuevoCuerpo(t, estado, apartado)});
 }
@@ -1829,20 +1858,20 @@ for (const apartado of APARTADOS_SER) {
     preparar: tarjetas => barajar([...tarjetas]).flatMap(t => frasesSer([t])),
     dibujo: dibujoSer,
     texto: f => f.respuesta,
-    proporcion: 1.25, clase: "tarjeta-frase"});
+    proporcion: 0.92, clase: "tarjeta-frase"});
   vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({pasos: apartado.pasos, nuevo: nuevoSer});
 }
 vistas.tenerEstudio = new VistaVocabulario({preparar: tenerParaEstudiar, dibujo: dibujoTener,
-  texto: f => f.respuesta, proporcion: 1.25, clase: "tarjeta-frase"});
+  texto: f => f.respuesta, proporcion: 0.92, clase: "tarjeta-frase"});
 vistas.tenerPrueba = new VistaFrasePrueba({pasos: [1], nuevo: nuevoTener});
 vistas.serNoEstudio = new VistaVocabulario({preparar: serNoParaEstudiar, dibujo: dibujoSer,
-  texto: f => f.respuesta, proporcion: 1.25, clase: "tarjeta-frase"});
+  texto: f => f.respuesta, proporcion: 0.92, clase: "tarjeta-frase"});
 vistas.serNoPrueba = new VistaFrasePrueba({pasos: [1], nuevo: nuevoSerNo});
 // Cada apartado de la Unit 3: estudiar sus frases (barajadas) y la prueba
 for (const apartado of APARTADOS_RUTINA) {
   vistas[apartado.clave + "Estudio"] = new VistaVocabulario({
     preparar: tarjetas => barajar(apartado.frases(tarjetas)),
-    dibujo: f => f.dibujo(), texto: f => f.texto, proporcion: 1.25, clase: "tarjeta-frase"});
+    dibujo: f => f.dibujo(), texto: f => f.texto, proporcion: 0.92, clase: "tarjeta-frase"});
   vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({pasos: apartado.pasos, nuevo: (tarjetas, estado) => {
     if (!estado.frases || !estado.frases.length) estado.frases = barajar(apartado.frases(tarjetas));
     const f = estado.frases.pop();
