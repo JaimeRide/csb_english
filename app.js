@@ -359,7 +359,7 @@ function cuerpoRobot(robot, pose) {
 /** Quién sale en el dibujo de un sujeto, de izquierda a derecha. El avatar y el asistente conversan, siempre
  * en el mismo sitio; detrás del asistente, de quien hablan (He, She, It, They) o el otro asistente (We).
  * foco: de quién se habla; dice: de él sale el bocadillo grande; habla: el bocadillo pequeño del que contesta
- * a una pregunta ("...", o "si" / "no"). varios: You con dos avatares. */
+ * a una pregunta ("...", o "si" / "no"); separacion: con el de su izquierda (negativa, muy juntos: They y We). varios: You con dos avatares. */
 function escena(sujeto, {varios = false, pregunta = false, respuesta = "..."} = {}) {
   const robot = ROBOTS.find(r => r.voz === voz.robot) || ROBOTS[0];
   const otro = ROBOTS.find(r => r !== robot);
@@ -377,9 +377,9 @@ function escena(sujeto, {varios = false, pregunta = false, respuesta = "..."} = 
     return [...(varios ? [amigo] : []), yo, asistente("tu")];
   }
   if (sujeto === "We") {
-    return [yo, asistente("yo", true), deRobot(otro, "yo", {foco: true, habla: pregunta ? respuesta : null})];
+    return [yo, asistente("yo", true), deRobot(otro, "yo", {foco: true, separacion: -0.12, habla: pregunta ? respuesta : null})];
   }
-  return [yo, asistente("otros"), ...SUJETOS[sujeto].dibujos.map((src, i) => ({src, alto: 1, foco: true, junto: i > 0}))];
+  return [yo, asistente("otros"), ...SUJETOS[sujeto].dibujos.map((src, i) => ({src, alto: 1, foco: true, ...(i > 0 && {separacion: -0.05})}))];
 }
 
 /** Bocadillo pequeño con "...", ✓ ("si") o ✗ ("no") sobre la cabeza del que habla; el pico, hacia abajo. */
@@ -418,7 +418,7 @@ const altoBocadillo = texto => texto === "..." ? 0.15 : 0.23;  // el ✓ y el �
 
 /** Alto de las figuras para que quepan en ancho x alto, contando el aire de encima. */
 function medirEscena(figuras, ancho, alto) {
-  const separacion = f => f.junto ? -0.05 : 0.015;  // el niño y la niña de They, muy juntos
+  const separacion = f => f.separacion ?? 0.015;
   const anchos = figuras.map(f => { const d = listas.get(f.src); return d.width / d.height * f.alto; });
   const total = anchos.reduce((t, a) => t + a, 0) + figuras.slice(1).reduce((t, f) => t + separacion(f), 0);
   const aire = Math.max(AIRE, ...figuras.filter(f => f.habla).map(f => altoBocadillo(f.habla) + 0.04));
