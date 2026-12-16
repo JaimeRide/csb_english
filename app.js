@@ -321,10 +321,9 @@ const dibujoAvatar = (nombre, vista) => `img/icons/avatar_${nombre}_${vista}.png
 
 /** Posturas del asistente, que mira a la izquierda (al avatar): izquierda y derecha del dibujo, y brazos. */
 const POSES = {
-  yo: [12, 164, ["cara"]],              // se señala a sí mismo, con el codo hacia el avatar
+  yo: [12, 164, ["cara"]],              // se señala a sí mismo (en We, los dos asistentes)
   tu: [-8, 160, ["izquierda"]],           // señala al avatar
   otros: [34, 214, ["derecha"]],         // señala a los que están detrás de él
-  nosotros: [12, 214, ["cara", "derecha"]],
 };
 /** Asistente de cuerpo entero, de lado, en SVG (como imagen para el canvas). */
 function cuerpoRobot(robot, pose) {
@@ -377,7 +376,7 @@ function escena(sujeto, {varios = false, pregunta = false} = {}) {
     return [...(varios ? [amigo] : []), yo, asistente("tu")];
   }
   if (sujeto === "We") {
-    return [yo, asistente("nosotros", true), deRobot(otro, "yo", {foco: true, habla: pregunta ? "..." : null})];
+    return [yo, asistente("yo", true), deRobot(otro, "yo", {foco: true, habla: pregunta ? "..." : null})];
   }
   return [yo, asistente("otros"), ...SUJETOS[sujeto].dibujos.map((src, i) => ({src, alto: 1, foco: true, junto: i > 0}))];
 }
