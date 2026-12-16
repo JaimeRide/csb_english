@@ -647,6 +647,8 @@ function hablar(texto, alTerminar) {
   audio.onended = terminar;
   audio.onerror = planB;
   audio.play().catch(planB);
+  // Si el audio se queda colgado, se da por dicho: las pruebas esperan a que acabe para dejar seguir
+  setTimeout(() => { if (voz.audio === audio) terminar(); }, 15000);
 }
 
 /** Voz del dispositivo, con la frase entera de una vez (por palabras queda muy cortado). */
@@ -747,8 +749,9 @@ function vaciarCarga() {
 
 /** Botón 🤖💬: lee lo que devuelve texto(); mientras habla se pone amarillo y mueve la boca. */
 class Robot {
-  constructor(texto, {grande = false, alTerminar = null} = {}) {
+  constructor(texto, {grande = false, alTerminar = null, alCambiar = null} = {}) {
     this.texto = texto;
+    this.alCambiar = alCambiar;  // al empezar a hablar y al callarse: las pruebas quitan y ponen el siguiente
     this.alTerminar = alTerminar;
     this.animo = null;
     this.boca = false;
@@ -784,12 +787,14 @@ class Robot {
     this.hablando = true;
     this.reloj = setInterval(() => { this.boca = !this.boca; this.pintar(); }, 180);
     this.pintar();
+    if (this.alCambiar) this.alCambiar();
     hablar(frase, cortado => {
       if (turno !== this.turno) return;  // se volvió a pulsar: sigue la nueva
       clearInterval(this.reloj);
       this.hablando = false;
       this.boca = false;
       this.pintar();
+      if (this.alCambiar) this.alCambiar();
       if (this.alTerminar) this.alTerminar(cortado);
     });
   }
@@ -1010,13 +1015,14 @@ class VistaListening {
     this.ronda = 0;
     this.marcador = crear("div", {class: "marcador"});
     this.robot = new Robot(() => { this.rondaLeida = this.ronda; return this.objetivo.nombre; },
-                           {grande: true, alTerminar: cortado => this.finDeHablar(cortado)});
+                           {grande: true, alTerminar: cortado => this.finDeHablar(cortado),
+                            alCambiar: () => this.arrastre.actualizar()});
     this.opciones = crear("div", {class: "opciones"});
     this.hueco = crear("div", {class: "hueco"}, this.opciones);
     new ResizeObserver(() => this.redimensionar()).observe(this.hueco);
     this.solucion = crear("div", {class: "solucion"});
     this.arrastre = arrastre(this.hueco, this.opciones, {
-      siguiente: () => this.siguiente(), puedeSiguiente: () => Boolean(this.elegida),
+      siguiente: () => this.siguiente(), puedeSiguiente: () => this.puedeSeguir,
       anterior: null, puedeAnterior: () => false});
     // Arriba, la palabra; a la izquierda, el robot (en medio); a la derecha, las tres láminas.
     // Para seguir, la flecha › del borde derecho (también con ratón) o arrastrar con el dedo.
@@ -1047,6 +1053,9 @@ class VistaListening {
     this.robot.ponerAnimo(null);
     this.mostrar();
   }
+
+  /** Contestada y con el robot callado: hasta que no acaba de hablar, no se pasa a la siguiente. */
+  get puedeSeguir() { return Boolean(this.elegida) && !this.robot.hablando; }
 
   finDeHablar(cortado) {
     if (!cortado && !this.escuchada && this.rondaLeida === this.ronda) {
@@ -1122,8 +1131,8 @@ class VistaListening {
       this.robot.pulsar();
     } else if (e.key === "Enter") {
       // Intro hace hablar al robot hasta contestar; después, Siguiente
-      if (this.elegida) this.siguiente();
-      else this.robot.pulsar();
+      if (this.puedeSeguir) this.siguiente();
+      else if (!this.elegida) this.robot.pulsar();
     } else {
       return false;
     }
@@ -1140,14 +1149,15 @@ class VistaSpelling {
   constructor() {
     this.aciertos = this.hechas = 0;
     this.marcador = crear("div", {class: "marcador"});
-    this.robot = new Robot(() => this.objetivo && this.objetivo.nombre, {grande: true});
+    this.robot = new Robot(() => this.objetivo && this.objetivo.nombre,
+                           {grande: true, alCambiar: () => this.arrastre.actualizar()});
     this.casillas = crear("div", {class: "casillas"});
     this.lamina = crear("div", {class: "lamina"});
     this.hueco = crear("div", {class: "hueco"}, this.lamina);
     this.fichas = crear("div", {class: "fichas"});
     new ResizeObserver(() => this.redimensionar()).observe(this.hueco);
     this.arrastre = arrastre(this.hueco, this.lamina, {
-      siguiente: () => this.siguiente(), puedeSiguiente: () => this.acabada,
+      siguiente: () => this.siguiente(), puedeSiguiente: () => this.puedeSeguir,
       anterior: null, puedeAnterior: () => false});
     // Como Listening: arriba la palabra (sus casillas), a la izquierda el robot, a la derecha el dibujo;
     // abajo, las letras para tocar
@@ -1181,6 +1191,9 @@ class VistaSpelling {
     this.lamina.replaceChildren(dibujoTarjeta(this.objetivo));
     this.mostrar();
   }
+
+  /** Acabada y con la palabra ya dicha por el robot. */
+  get puedeSeguir() { return this.acabada && !this.robot.hablando; }
 
   /** La siguiente casilla por rellenar (o -1 si ya está toda la palabra). */
   get porPoner() { return this.puestas.indexOf(false); }
@@ -1258,8 +1271,8 @@ class VistaSpelling {
 
   tecla(e) {
     if (e.key === "Enter") {
-      if (this.acabada) this.siguiente();
-      else this.robot.pulsar();
+      if (this.puedeSeguir) this.siguiente();
+      else if (!this.acabada) this.robot.pulsar();
     } else if (e.key === " ") {
       this.robot.pulsar();
     } else if (/^\p{L}$/u.test(e.key)) {
@@ -1571,13 +1584,13 @@ class VistaFrasePrueba {
       if (!this.elegido.every(Boolean)) return null;
       if (!this.corregida) this.comprobar();
       return this.correctas.join(" ");
-    });
+    }, {alCambiar: () => this.actualizarSiguiente()});
     this.siguienteBtn = crear("button", {class: "boton fuerte solo-raton", onclick: () => this.siguiente()}, "Siguiente ▶");
     // El robot, al lado de la frase y no abajo del todo: en Android la barra del sistema lo tapaba
     const cajas = crear("div", {class: "cajas"}, crear("div", {class: "caja pasos"}, ...this.filas),
                         crear("div", {class: "fila-frase"}, this.frase, this.robot.el));
     this.arrastre = arrastre(this.hueco, this.marco, {
-      siguiente: () => this.siguiente(), puedeSiguiente: () => this.corregida,
+      siguiente: () => this.siguiente(), puedeSiguiente: () => this.puedeSeguir,
       anterior: null, puedeAnterior: () => false});
     this.el = crear("section", {class: "vista"},
                     crear("div", {class: "fila-marcador"}, this.marcador, this.etiquetaNivel), this.hueco, cajas,
@@ -1638,6 +1651,14 @@ class VistaFrasePrueba {
     this.mostrar();
   }
 
+  /** Corregida y con la frase ya dicha por el robot: así se para a escucharla antes de seguir. */
+  get puedeSeguir() { return this.corregida && !this.robot.hablando; }
+
+  actualizarSiguiente() {
+    this.siguienteBtn.disabled = !this.puedeSeguir;
+    this.arrastre.actualizar();
+  }
+
   comprobar() {
     this.corregida = true;
     this.hechas++;
@@ -1665,9 +1686,8 @@ class VistaFrasePrueba {
     const respuesta = this.elegido.map(e => e || "___").join(" ") + (this.config.punto === false ? "" : ".");
     this.frase.replaceChildren(...(this.pregunta ? [crear("div", {class: "pregunta"}, this.pregunta)] : []),
                                crear("div", {}, respuesta));
-    this.siguienteBtn.disabled = !this.corregida;
     this.robot.activo = this.elegido.every(Boolean);
-    this.arrastre.actualizar();
+    this.actualizarSiguiente();
     this.marcador.textContent = textoMarcador(this, this.corregida);
   }
 
@@ -1681,8 +1701,8 @@ class VistaFrasePrueba {
   tecla(e) {
     if (e.key !== "Enter") return false;
     // Intro: comprueba con el robot y, ya comprobada, pasa a la siguiente
-    if (this.corregida) this.siguiente();
-    else this.robot.pulsar();
+    if (this.puedeSeguir) this.siguiente();
+    else if (!this.corregida) this.robot.pulsar();
     return true;
   }
 }
