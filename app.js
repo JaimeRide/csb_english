@@ -136,7 +136,8 @@ function encajar(caja, proporcion, margen = 0) {
 function ajustarTexto(el, tamMaximo) {
   let tam = tamMaximo;
   el.style.fontSize = tam + "px";
-  while (el.scrollWidth > el.clientWidth && tam > 10) {
+  const sobra = () => [el, ...el.children].some(e => e.scrollWidth > e.clientWidth);
+  while (sobra() && tam > 10) {
     tam -= 1;
     el.style.fontSize = tam + "px";
   }
@@ -358,9 +359,10 @@ function cuerpoRobot(robot, pose) {
 
 /** Quién sale en el dibujo de un sujeto, de izquierda a derecha. El avatar y el asistente conversan, siempre
  * en el mismo sitio; detrás del asistente, de quien hablan (He, She, It, They) o el otro asistente (We).
- * foco: de quién se habla; dice: de él sale el bocadillo grande; habla: el bocadillo pequeño del que contesta
- * a una pregunta ("...", o "si" / "no"); separacion: con el de su izquierda (negativa, muy juntos: They y We). varios: You con dos avatares. */
-function escena(sujeto, {varios = false, pregunta = false, respuesta = "..."} = {}) {
+ * foco: de quién se habla; dice: de él sale el bocadillo grande; pregunta: le sale el "?" y el grande es del que
+ * contesta (el avatar; en We, el otro asistente); separacion: con el de su izquierda (negativa, muy juntos:
+ * They y We). varios: You con dos avatares. */
+function escena(sujeto, {varios = false, pregunta = false} = {}) {
   const robot = ROBOTS.find(r => r.voz === voz.robot) || ROBOTS[0];
   const otro = ROBOTS.find(r => r !== robot);
   const yo = {src: dibujoAvatar(avatarActual(), "side"), alto: 1, foco: sujeto === "You"};
@@ -369,24 +371,26 @@ function escena(sujeto, {varios = false, pregunta = false, respuesta = "..."} = 
     const centro = (100 - POSES[pose][0]) / (POSES[pose][1] - POSES[pose][0]);
     return {src: cuerpoRobot(r, pose), alto: 0.96, cabeza: centro, pies: centro, ...resto};
   };
-  const asistente = (pose, foco = false) => deRobot(robot, pose, {foco, dice: true});
-  if (pregunta && sujeto !== "We") yo.habla = respuesta;  // contesta él
+  const asistente = (pose, foco = false) => deRobot(robot, pose, {foco, dice: !pregunta, pregunta});
+  yo.dice = pregunta && sujeto !== "We";
   if (sujeto === "I") return [yo, asistente("yo", true)];
   if (sujeto === "You") {
     const amigo = {src: dibujoAvatar(otroAvatar(), "side"), alto: 1, foco: true};
     return [...(varios ? [amigo] : []), yo, asistente("tu")];
   }
   if (sujeto === "We") {
-    return [yo, asistente("yo", true), deRobot(otro, "yo", {foco: true, separacion: -0.12, habla: pregunta ? respuesta : null})];
+    return [yo, asistente("yo", true), deRobot(otro, "yo", {foco: true, separacion: -0.12, dice: pregunta})];
   }
   return [yo, asistente("otros"), ...SUJETOS[sujeto].dibujos.map((src, i) => ({src, alto: 1, foco: true, ...(i > 0 && {separacion: -0.05})}))];
 }
 
-/** Bocadillo pequeño con "...", ✓ ("si") o ✗ ("no") sobre la cabeza del que habla; el pico, hacia abajo. */
-function pintarBocadillo(ctx, x, y, texto, k) {
+const AZUL_PREGUNTA = "#d3e9fb";  // lo que pregunta el asistente: su bocadillo y su frase (.pregunta en styles.css)
+
+/** Bocadillo pequeño y azul con "?" sobre la cabeza del que pregunta; el pico, hacia abajo. */
+function pintarPregunta(ctx, x, y, k) {
   const [w, h] = [64 * k, 44 * k];
   ctx.save();
-  ctx.fillStyle = "white";
+  ctx.fillStyle = AZUL_PREGUNTA;
   ctx.strokeStyle = "#282828";
   ctx.lineWidth = 3.5;
   ctx.lineJoin = "round";
@@ -400,28 +404,22 @@ function pintarBocadillo(ctx, x, y, texto, k) {
   ctx.fill();
   ctx.fillRect(x - 8 * k, y - 14 * k, 16 * k, 4 * k);
   ctx.fillStyle = "#282828";
-  if (texto !== "...") {
-    pintarMarca(ctx, x, y - h / 2 - 10 * k, 16 * k, texto === "si");
-  } else {
-    for (const d of [-15, 0, 15]) {
-      ctx.beginPath();
-      ctx.arc(x + d * k, y - h / 2 - 10 * k, 4.5 * k, 0, 2 * Math.PI);
-      ctx.fill();
-    }
-  }
+  ctx.font = `bold ${38 * k}px sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("?", x, y - h / 2 - 8 * k);
   ctx.restore();
 }
 
-// Sobre las cabezas, para el pico del bocadillo grande y los bocadillos pequeños; en proporción al alto
-const AIRE = 0.1;
-const altoBocadillo = texto => texto === "..." ? 0.15 : 0.23;  // el ✓ y el ✗, más grandes: son la respuesta
+// Sobre las cabezas, para el pico del bocadillo grande y, si lo hay, el de la pregunta; en proporción al alto
+const AIRE = 0.1, AIRE_PREGUNTA = 0.32, ALTO_PREGUNTA = 0.27;
 
 /** Alto de las figuras para que quepan en ancho x alto, contando el aire de encima. */
 function medirEscena(figuras, ancho, alto) {
   const separacion = f => f.separacion ?? 0.015;
   const anchos = figuras.map(f => { const d = listas.get(f.src); return d.width / d.height * f.alto; });
   const total = anchos.reduce((t, a) => t + a, 0) + figuras.slice(1).reduce((t, f) => t + separacion(f), 0);
-  const aire = Math.max(AIRE, ...figuras.filter(f => f.habla).map(f => altoBocadillo(f.habla) + 0.04));
+  const aire = figuras.some(f => f.pregunta) ? AIRE_PREGUNTA : AIRE;
   return {anchos, separacion, total, aire, alto: Math.min(alto / (1 + aire), ancho / total)};
 }
 
@@ -447,7 +445,7 @@ function pintarEscena(ctx, figuras, {anchos, separacion, total, alto}, cx, suelo
   const cabeza = i => [puestos[i].x + puestos[i].w * (figuras[i].cabeza || 0.5), puestos[i].y - 2];
   figuras.forEach((f, i) => {
     ctx.drawImage(listas.get(f.src), puestos[i].x, puestos[i].y, puestos[i].w, puestos[i].h);
-    if (f.habla) pintarBocadillo(ctx, ...cabeza(i), f.habla, alto * altoBocadillo(f.habla) / 58);
+    if (f.pregunta) pintarPregunta(ctx, ...cabeza(i), alto * ALTO_PREGUNTA / 58);
   });
   return cabeza(figuras.findIndex(f => f.dice));
 }
@@ -533,8 +531,8 @@ const ALTO_PERSONAS = 740;  // alto del lienzo de los ejercicios con personajes 
 
 /** El avatar y el asistente conversan (ver escena) y encima, en un bocadillo grande que sale del asistente,
  * lo que dice: esos dibujos, en fila. grande: ocupan todo el bocadillo; si no, siempre el mismo
- * tamaño, haya los que haya. marca: ✓ / ✗ en el último dibujo o, si es una pregunta, en el bocadillo
- * del que contesta. semana: además, 5 casillas de lunes a viernes con ✓ / ✗. */
+ * tamaño, haya los que haya. marca: ✓ / ✗ en el último dibujo. semana: además, 5 casillas de lunes a viernes
+ * con ✓ / ✗. pregunta: el asistente solo lleva un "?" y los dibujos son la respuesta, en el bocadillo del que contesta. */
 function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana = null, varios = false, pregunta = false} = {}) {
   const W = 800, H = ALTO_PERSONAS, margen = 8, relleno = 32, hueco = 36;
   const lienzo = crear("canvas");
@@ -545,8 +543,7 @@ function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana =
   ctx.fillRect(0, 0, W, H);
 
   // Lo que va dentro del bocadillo, con su tamaño
-  const anchoInterrogacion = pregunta ? 70 : 0;
-  const libre = W - 2 * (margen + relleno) - (pregunta ? anchoInterrogacion + hueco : 0) - (semana ? SEMANA.width + hueco : 0);
+  const libre = W - 2 * (margen + relleno) - (semana ? SEMANA.width + hueco : 0);
   const celda = grande ? (libre - hueco * (archivos.length - 1)) / archivos.length : 135;
   const piezas = archivos.map(src => {
     const img = listas.get(src);
@@ -554,12 +551,11 @@ function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana =
     return {img, w: img.width * esc, h: img.height * esc};
   });
   if (semana) piezas.push({semana, w: SEMANA.width, h: SEMANA.height});
-  if (pregunta) piezas.push({interrogacion: true, w: anchoInterrogacion, h: 110});
   const dentro = piezas.reduce((t, p) => t + p.w, 0) + hueco * (piezas.length - 1);
   const bw = Math.max(dentro + 2 * relleno, 300), bh = Math.max(...piezas.map(p => p.h)) + 2 * relleno;
 
   // Todo junto, centrado a lo alto
-  const figuras = escena(sujeto, {varios, pregunta, respuesta: pregunta && marca ? marca : "..."});
+  const figuras = escena(sujeto, {varios, pregunta});
   const medidas = medirEscena(figuras, W - 2 * margen, H - 3 * margen - bh);
   const by = (H - bh - medidas.alto * (1 + medidas.aire)) / 2;
   const [px, py] = pintarEscena(ctx, figuras, medidas, W / 2, by + bh + medidas.alto * (1 + medidas.aire) - margen / 2);
@@ -568,18 +564,11 @@ function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana =
   pintarBocadilloGrande(ctx, bx, by, bw, bh, px, py - 4);
 
   let x = bx + (bw - dentro) / 2;
-  piezas.forEach(({img, interrogacion, w, h}, i) => {
+  piezas.forEach(({img, w, h}, i) => {
     const y = by + (bh - h) / 2;
     if (img) {
       ctx.drawImage(img, x, y, w, h);
-      if (marca && !pregunta && i === archivos.length - 1) pintarMarca(ctx, x + w, y + h * 0.04, Math.min(w, h) * 0.16, marca === "si");
-    } else if (interrogacion) {
-      ctx.fillStyle = "#282828";
-      ctx.font = "bold 130px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("?", x + w / 2, by + bh / 2 + 6);
-      ctx.textBaseline = "alphabetic";
+      if (marca && i === archivos.length - 1) pintarMarca(ctx, x + w, y + h * 0.04, Math.min(w, h) * 0.16, marca === "si");
     } else {
       pintarSemana(ctx, semana, x, y, w, h);
     }
@@ -996,7 +985,11 @@ class VistaVocabulario {
     let texto = this.textoDe(carta).toUpperCase();
     if (pista === 0) texto = "?";
     else if (pista === 1) texto = texto.replace(/[A-Z]+/g, p => p[0] + "*".repeat(p.length - 1));
-    this.palabra.textContent = texto;
+    // Con pregunta, en dos líneas: lo que pregunta el asistente (en azul) y lo que se contesta
+    const [, pregunta, respuesta] = texto.match(/^(.+\?) (.+)$/) || [];
+    this.palabra.replaceChildren(...(pregunta
+      ? [crear("div", {class: "pregunta"}, pregunta), crear("div", {}, respuesta)] : [texto]));
+    this.palabra.classList.toggle("con-pregunta", Boolean(pregunta));
     this.palabra.classList.toggle("oculta", pista < 2);
     this.contador.textContent = `${this.pos + 1} / ${this.mazo.length}`;
     this.robot.activo = this.palabraVisible();
@@ -1010,7 +1003,7 @@ class VistaVocabulario {
     const [w, h] = encajar(this.hueco, this.proporcion, 12);
     this.tarjeta.style.width = w + "px";
     this.tarjeta.style.height = h + "px";
-    ajustarTexto(this.palabra, h * 0.075);
+    ajustarTexto(this.palabra, h * (this.palabra.children.length ? 0.052 : 0.075));
   }
 
   tecla(e) {

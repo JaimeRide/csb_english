@@ -270,6 +270,8 @@ button {
   font-weight: 700;
   white-space: nowrap;
 }
+.tarjeta .palabra.con-pregunta { flex-direction: column; gap: 0.2em; padding: 0 4%; }
+.con-pregunta > * { max-width: 100%; }
 .tarjeta .palabra.oculta { color: var(--gris); }
 /* Frases de Grammar: el dibujo es apaisado y ocupa casi toda la tarjeta */
 .tarjeta-frase .dibujo { flex-basis: 76%; padding: 4% 4% 0; }
@@ -424,7 +426,9 @@ button {
   padding: 10px 12px;
 }
 .caja.pasos { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 auto; }
-.caja.frase .pregunta { font-size: 0.8em; color: #666; margin-bottom: 4px; }
+.caja.frase .pregunta { font-size: 0.85em; margin-bottom: 6px; }
+/* Lo que pregunta el asistente: azul, como su bocadillo (AZUL_PREGUNTA en app.js) */
+.pregunta { background: #d3e9fb; border-radius: 10px; padding: 2px 12px; }
 .fila-frase { flex: 1 1 300px; display: flex; align-items: center; gap: 10px; }
 .fila-frase .robot { flex: none; }
 .caja.frase {
