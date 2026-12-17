@@ -102,11 +102,21 @@ def emparejar(a, b):
     return [float(np.mean(pares[k])) if k in pares else 0.0 for k in range(n)]
 
 
-def tiempos(voz, texto, audio, sr, velocidad):
+def subir_tono(audio, tono):
+    """El audio más agudo y, en la misma proporción, más corto (como una cinta acelerada). Diciéndolo antes
+    más despacio, queda a la velocidad de siempre y suena a niño."""
+    audio = np.pad(audio, (0, 2000))
+    n = int(len(audio) / tono)
+    return (np.fft.irfft(np.fft.rfft(audio)[:n // 2 + 1], n) * n / len(audio)).astype(np.float32)
+
+
+def tiempos(voz, texto, audio, sr, velocidad, tono=1):
     """Segundo en que empieza cada palabra del texto en ese audio."""
     if len(texto.split()) == 1:
         return [0.0]
-    otro, inicios, _ = sintetizar(voz, texto, velocidad)
+    otro, inicios, _ = sintetizar(voz, texto, velocidad * tono)
+    if tono != 1:
+        otro, inicios = subir_tono(otro, tono), [i / tono for i in inicios]
     mapa = emparejar(espectro(otro, sr), espectro(audio, sr))
     salida = [round(mapa[min(int(i / sr / SALTO), len(mapa) - 1)] * SALTO, 2) for i in inicios]
     # Tras una pregunta, justo al acabar la pausa: la app corta ahí para decir solo la pregunta

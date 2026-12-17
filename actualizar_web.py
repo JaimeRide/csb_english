@@ -32,6 +32,10 @@ AUDIO = WEB / "audio"
 VOZ = WEB.parent / "voz"
 # Voces que se pueden elegir al abrir la app (el orden es el del selector)
 VOCES = {"alba": "en_GB-alba-medium.onnx", "alan": "en_GB-alan-medium.onnx"}
+# La voz de los avatares (la misma para niños y niñas): la femenina, más aguda. Solo dice las respuestas
+VOZ_NINO = "nino"
+MODELOS = {**VOCES, VOZ_NINO: VOCES["alba"]}
+TONO = {VOZ_NINO: 1.22}  # cuánto más aguda que la del modelo
 # Ajustes del efecto robótico (si se cambian, se regeneran todos los audios)
 # robot: False = voz limpia, más fácil de entender para un niño (el efecto queda por si se quiere volver)
 AJUSTES_VOZ = {"velocidad": 1.1, "robot": False, "mezcla": 0.35, "anillo_hz": 55.0, "eco_ms": 9.0, "eco": 0.3}
@@ -208,8 +212,9 @@ def generar_audios(textos, nombre_voz):
     """Crea audio/<voz>/<clave>.ogg para cada texto que falte. Devuelve las claves disponibles."""
     carpeta = AUDIO / nombre_voz
     carpeta.mkdir(parents=True, exist_ok=True)
-    modelo = VOZ / VOCES[nombre_voz]
-    ajustes = {"modelo": modelo.name, **AJUSTES_VOZ}
+    modelo = VOZ / MODELOS[nombre_voz]
+    tono = TONO.get(nombre_voz, 1)
+    ajustes = {"modelo": modelo.name, **AJUSTES_VOZ, **({"tono": tono} if tono != 1 else {})}
     sello = carpeta / "ajustes.json"
     if not sello.exists() or json.loads(sello.read_text()) != ajustes:
         for viejo in carpeta.glob("*.ogg"):  # han cambiado los ajustes: se rehacen todos
@@ -225,11 +230,14 @@ def generar_audios(textos, nombre_voz):
             import soundfile as sf
             from piper import PiperVoice
             from piper.config import SynthesisConfig
+            from tiempos import subir_tono
             voz = PiperVoice.load(str(modelo))
-            config = SynthesisConfig(length_scale=AJUSTES_VOZ["velocidad"])
+            config = SynthesisConfig(length_scale=AJUSTES_VOZ["velocidad"] * tono)
             for c in faltan:
                 trozos = list(voz.synthesize(claves[c], syn_config=config))
                 audio = np.concatenate([t.audio_float_array for t in trozos]).astype(np.float32)
+                if tono != 1:
+                    audio = subir_tono(audio, tono)
                 sr = trozos[0].sample_rate
                 sf.write(carpeta / f"{c}.ogg", efecto_robot(audio, sr, np), sr, format="OGG", subtype="VORBIS")
             print(f"{nombre_voz}: {len(faltan)} audios nuevos")
@@ -249,9 +257,9 @@ def tiempos_palabras(claves, nombre_voz):
     huellas = {p.stem: hashlib.sha1(p.read_bytes()).hexdigest()[:10] for p in sorted(carpeta.glob("*.ogg"))}
     ahora = {c: antes[c] for c, h in huellas.items() if c in antes and antes[c][0] == h}
     faltan = [c for c in huellas if c not in ahora]
-    modelo = VOZ / VOCES[nombre_voz]
+    modelo = VOZ / MODELOS[nombre_voz]
     if faltan and modelo.exists():
-        with Pool(initializer=preparar_tiempos, initargs=(modelo, carpeta, claves)) as procesos:
+        with Pool(initializer=preparar_tiempos, initargs=(modelo, carpeta, claves, TONO.get(nombre_voz, 1))) as procesos:
             for c, t in procesos.imap_unordered(calcular_tiempos, faltan, chunksize=8):
                 ahora[c] = [huellas[c], t]
         print(f"{nombre_voz}: tiempos de {len(faltan)} audios")
@@ -259,16 +267,16 @@ def tiempos_palabras(claves, nombre_voz):
     return {c: ahora[c][1] if c in ahora else [] for c in huellas}
 
 
-def preparar_tiempos(modelo, carpeta, claves):
+def preparar_tiempos(modelo, carpeta, claves, tono):
     global _tiempos
     import tiempos
-    _tiempos = (tiempos, tiempos.cargar(modelo), carpeta, claves)
+    _tiempos = (tiempos, tiempos.cargar(modelo), carpeta, claves, tono)
 
 
 def calcular_tiempos(clave):
-    tiempos, voz, carpeta, claves = _tiempos
+    tiempos, voz, carpeta, claves, tono = _tiempos
     audio, sr = tiempos.sf.read(carpeta / f"{clave}.ogg", dtype="float32")
-    return clave, tiempos.tiempos(voz, claves[clave], audio, sr, AJUSTES_VOZ["velocidad"])
+    return clave, tiempos.tiempos(voz, claves[clave], audio, sr, AJUSTES_VOZ["velocidad"], tono)
 
 
 def main():
@@ -309,11 +317,13 @@ def main():
 
     textos = textos_a_decir(tarjetas)
     audios = {v: generar_audios(textos, v) for v in VOCES}
+    # "Does he play football? Yes, he does": el avatar dice lo de detrás de la pregunta
+    audios[VOZ_NINO] = generar_audios(sorted({t.split("? ")[1] for t in textos if "? " in t}), VOZ_NINO)
 
     # La versión cambia cuando cambia cualquier archivo, para que el móvil se actualice
     estaticos = ["index.html", "styles.css", "app.js", "manifest.webmanifest"]
     archivos = estaticos + sorted(p.relative_to(WEB).as_posix() for p in IMG.rglob("*") if p.is_file())
-    archivos += [f"audio/{v}/{a}.ogg" for v in VOCES for a in audios[v]]
+    archivos += [f"audio/{v}/{a}.ogg" for v in audios for a in audios[v]]
     resumen = hashlib.sha1(Path(__file__).read_bytes())  # incluye cómo se genera sw.js
     for a in archivos:
         resumen.update(a.encode())

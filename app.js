@@ -585,6 +585,7 @@ function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana =
 const AUDIOS = Object.fromEntries(Object.entries(window.DATOS.audios || {}).map(([v, a]) => [v, new Map(Object.entries(a))]));
 // Robots del selector del principio: voz y adorno de la cara
 const ROBOTS = [{voz: "alba", adorno: "lazo"}, {voz: "alan", adorno: "bigote"}];
+const VOZ_NINO = "nino";  // la de todos los avatares; solo tiene las respuestas
 const voz = {elegida: null, turno: 0, pendiente: null, audio: null, robot: leerRobotGuardado()};
 
 function leerRobotGuardado() {
@@ -618,8 +619,15 @@ function callar() {
 
 /** Dice el texto en inglés. alTerminar(cortado) se llama al acabar o si se corta;
  * alPalabra(i), al empezar cada palabra. Con solo, dice nada más que las primeras palabras
- * (la pregunta: está grabada junto con su respuesta, con una pausa en medio). */
-function hablar(texto, alTerminar, alPalabra = () => {}, solo = 0) {
+ * (la pregunta: está grabada junto con su respuesta, con una pausa en medio). Con deNino, lo dice el avatar.
+ * Una pregunta con su respuesta se dice a dos voces: pregunta el asistente y contesta el avatar. */
+function hablar(texto, alTerminar, alPalabra = () => {}, {solo = 0, deNino = false} = {}) {
+  const [, pregunta, respuesta] = texto.match(/^(.+\?) (.+)$/) || [];
+  if (pregunta && !solo) {
+    const n = pregunta.split(" ").length;
+    return hablar(texto, cortado => cortado ? alTerminar(true)
+      : hablar(respuesta, alTerminar, i => alPalabra(i < 0 ? i : i + n), {deNino: true}), alPalabra, {solo: n});
+  }
   callar();
   const turno = voz.turno;
   voz.pendiente = alTerminar;
@@ -630,11 +638,12 @@ function hablar(texto, alTerminar, alPalabra = () => {}, solo = 0) {
     alTerminar(false);
   };
   const clave = claveAudio(texto);
-  const inicios = AUDIOS[voz.robot] && AUDIOS[voz.robot].get(clave);
+  const quien = deNino && AUDIOS[VOZ_NINO]?.has(clave) ? VOZ_NINO : voz.robot;
+  const inicios = AUDIOS[quien] && AUDIOS[quien].get(clave);
   const dispositivo = () => hablarDispositivo(solo ? texto.split(" ").slice(0, solo).join(" ") : texto, turno, terminar, alPalabra);
   if (!inicios || (solo && !inicios[solo])) return dispositivo();
 
-  const url = `audio/${voz.robot}/${clave}.ogg`;
+  const url = `audio/${quien}/${clave}.ogg`;
   const audio = new Audio();
   voz.audio = audio;
   const planB = () => { if (turno === voz.turno && voz.audio === audio) dispositivo(); };
@@ -849,12 +858,14 @@ class Robot {
       this.pintar();
       if (this.alCambiar) this.alCambiar();
       if (this.alTerminar) this.alTerminar(cortado);
-    }, alPalabra, solo);
+    }, alPalabra, {solo, deNino: this.deNino});
   }
 }
 
 /** Botón como el del robot, pero con la cara del avatar: dice lo que contesta el niño. */
 class BotonAvatar extends Robot {
+  get deNino() { return true; }
+
   pintar() {
     const src = dibujoAvatar(avatarActual(), "front");
     if (this.src !== src) {
@@ -2692,8 +2703,9 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
     if (habiaVersion) location.reload();
   });
   navigator.serviceWorker.register("sw.js").then(r => r.update());
-  // Que baje en segundo plano los audios de la voz del último robot elegido
+  // Que baje en segundo plano los audios de la voz del último robot elegido y los del avatar
   guardarVoz(voz.robot);
+  guardarVoz(VOZ_NINO);
 }
 
 /** Pide al service worker que guarde (en segundo plano) los audios de una voz que aún no tenga.
