@@ -20,6 +20,7 @@ import json
 import re
 import shutil
 import sys
+from multiprocessing import Pool
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
@@ -236,7 +237,38 @@ def generar_audios(textos, nombre_voz):
     for sobrante in carpeta.glob("*.ogg"):  # textos que ya no existen
         if sobrante.stem not in claves:
             sobrante.unlink()
-    return sorted(p.stem for p in carpeta.glob("*.ogg"))
+    return tiempos_palabras(claves, nombre_voz)
+
+
+def tiempos_palabras(claves, nombre_voz):
+    """{clave: [segundo en que empieza cada palabra]} de los audios que hay, para resaltarlas al decirlas.
+    Se guardan en tiempos.json, con la huella de cada audio, y solo se calculan los que faltan (ver tiempos.py)."""
+    carpeta = AUDIO / nombre_voz
+    archivo = carpeta / "tiempos.json"
+    antes = json.loads(archivo.read_text()) if archivo.exists() else {}
+    huellas = {p.stem: hashlib.sha1(p.read_bytes()).hexdigest()[:10] for p in sorted(carpeta.glob("*.ogg"))}
+    ahora = {c: antes[c] for c, h in huellas.items() if c in antes and antes[c][0] == h}
+    faltan = [c for c in huellas if c not in ahora]
+    modelo = VOZ / VOCES[nombre_voz]
+    if faltan and modelo.exists():
+        with Pool(initializer=preparar_tiempos, initargs=(modelo, carpeta, claves)) as procesos:
+            for c, t in procesos.imap_unordered(calcular_tiempos, faltan, chunksize=8):
+                ahora[c] = [huellas[c], t]
+        print(f"{nombre_voz}: tiempos de {len(faltan)} audios")
+    archivo.write_text(json.dumps(dict(sorted(ahora.items())), separators=(",", ":")))
+    return {c: ahora[c][1] if c in ahora else [] for c in huellas}
+
+
+def preparar_tiempos(modelo, carpeta, claves):
+    global _tiempos
+    import tiempos
+    _tiempos = (tiempos, tiempos.cargar(modelo), carpeta, claves)
+
+
+def calcular_tiempos(clave):
+    tiempos, voz, carpeta, claves = _tiempos
+    audio, sr = tiempos.sf.read(carpeta / f"{clave}.ogg", dtype="float32")
+    return clave, tiempos.tiempos(voz, claves[clave], audio, sr, AJUSTES_VOZ["velocidad"])
 
 
 def main():
@@ -291,7 +323,8 @@ def main():
 
     (WEB / "data.js").write_text(
         "// Generado por actualizar_web.py: no editar a mano\n"
-        f"window.DATOS = {json.dumps({'version': version, 'tarjetas': tarjetas, 'audios': audios}, indent=1, ensure_ascii=False)};\n",
+        f"window.DATOS = {json.dumps({'version': version, 'tarjetas': tarjetas}, indent=1, ensure_ascii=False)};\n"
+        f"window.DATOS.audios = {json.dumps(audios, separators=(',', ':'))};\n",
         encoding="utf-8")
     archivos.append("data.js")
     # Cada archivo con la huella de su contenido: al actualizar, el móvil solo descarga los que han cambiado

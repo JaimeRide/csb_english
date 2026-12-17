@@ -592,8 +592,8 @@ function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana =
 /* El robot habla con audios ya generados (audio/<voz>/*.ogg, voz de Piper con efecto robótico,
  * creados por actualizar_web.py). Si falta alguno, se usa la voz del dispositivo. */
 
-// {alba: Set(claves), alan: Set(claves)}
-const AUDIOS = Object.fromEntries(Object.entries(window.DATOS.audios || {}).map(([v, l]) => [v, new Set(l)]));
+// {alba: Map(clave -> segundo en que empieza cada palabra), alan: ...}
+const AUDIOS = Object.fromEntries(Object.entries(window.DATOS.audios || {}).map(([v, a]) => [v, new Map(Object.entries(a))]));
 // Robots del selector del principio: voz y adorno de la cara
 const ROBOTS = [{voz: "alba", adorno: "lazo"}, {voz: "alan", adorno: "bigote"}];
 const voz = {elegida: null, turno: 0, pendiente: null, audio: null, robot: leerRobotGuardado()};
@@ -627,8 +627,9 @@ function callar() {
   if (pendiente) pendiente(true);
 }
 
-/** Dice el texto en inglés. alTerminar(cortado) se llama al acabar o si se corta. */
-function hablar(texto, alTerminar) {
+/** Dice el texto en inglés. alTerminar(cortado) se llama al acabar o si se corta;
+ * alPalabra(i), al empezar cada palabra. */
+function hablar(texto, alTerminar, alPalabra = () => {}) {
   callar();
   const turno = voz.turno;
   voz.pendiente = alTerminar;
@@ -639,20 +640,30 @@ function hablar(texto, alTerminar) {
     alTerminar(false);
   };
   const clave = claveAudio(texto);
-  if (!AUDIOS[voz.robot] || !AUDIOS[voz.robot].has(clave)) return hablarDispositivo(texto, turno, terminar);
+  if (!AUDIOS[voz.robot] || !AUDIOS[voz.robot].has(clave)) return hablarDispositivo(texto, turno, terminar, alPalabra);
 
   const audio = new Audio(`audio/${voz.robot}/${clave}.ogg`);
   voz.audio = audio;
-  const planB = () => { if (turno === voz.turno && voz.audio === audio) hablarDispositivo(texto, turno, terminar); };
+  const planB = () => { if (turno === voz.turno && voz.audio === audio) hablarDispositivo(texto, turno, terminar, alPalabra); };
   audio.onended = terminar;
   audio.onerror = planB;
   audio.play().catch(planB);
+  const inicios = AUDIOS[voz.robot].get(clave);
+  let palabra = -1;
+  const seguir = () => {
+    if (voz.audio !== audio) return;
+    // un pelín antes de que suene, que el ojo tarda más que el oído
+    const i = audio.currentTime > 0 ? inicios.findLastIndex((t, k) => !k || t <= audio.currentTime + 0.04) : -1;
+    if (i !== palabra) alPalabra(palabra = i);
+    requestAnimationFrame(seguir);
+  };
+  requestAnimationFrame(seguir);
   // Si el audio se queda colgado, se da por dicho: las pruebas esperan a que acabe para dejar seguir
   setTimeout(() => { if (voz.audio === audio) terminar(); }, 15000);
 }
 
 /** Voz del dispositivo, con la frase entera de una vez (por palabras queda muy cortado). */
-function hablarDispositivo(texto, turno, terminar) {
+function hablarDispositivo(texto, turno, terminar, alPalabra) {
   voz.audio = null;
   if (!("speechSynthesis" in window)) return setTimeout(terminar, 300);
   const frase = new SpeechSynthesisUtterance(texto.toLowerCase());
@@ -668,6 +679,9 @@ function hablarDispositivo(texto, turno, terminar) {
   };
   const reloj = setTimeout(fin, 2000 + 120 * texto.length);  // por si el navegador no avisa
   frase.onend = fin;
+  frase.onboundary = e => {  // no todos los dispositivos avisan
+    if (turno === voz.turno && !hecho && e.name !== "sentence") alPalabra(texto.slice(0, e.charIndex).split(" ").length - 1);
+  };
   frase.onerror = fin;
   try {
     speechSynthesis.speak(frase);
@@ -749,8 +763,9 @@ function vaciarCarga() {
 
 /** Botón 🤖💬: lee lo que devuelve texto(); mientras habla se pone amarillo y mueve la boca. */
 class Robot {
-  constructor(texto, {grande = false, alTerminar = null, alCambiar = null} = {}) {
+  constructor(texto, {grande = false, alTerminar = null, alCambiar = null, alPalabra = null} = {}) {
     this.texto = texto;
+    this.alPalabra = alPalabra;  // (i): la palabra que está diciendo, o -1 al callarse
     this.alCambiar = alCambiar;  // al empezar a hablar y al callarse: las pruebas quitan y ponen el siguiente
     this.alTerminar = alTerminar;
     this.animo = null;
@@ -788,7 +803,9 @@ class Robot {
     this.reloj = setInterval(() => { this.boca = !this.boca; this.pintar(); }, 180);
     this.pintar();
     if (this.alCambiar) this.alCambiar();
+    const alPalabra = i => { if (this.alPalabra) this.alPalabra(i); };
     hablar(frase, cortado => {
+      alPalabra(-1);
       if (turno !== this.turno) return;  // se volvió a pulsar: sigue la nueva
       clearInterval(this.reloj);
       this.hablando = false;
@@ -796,8 +813,13 @@ class Robot {
       this.pintar();
       if (this.alCambiar) this.alCambiar();
       if (this.alTerminar) this.alTerminar(cortado);
-    });
+    }, alPalabra);
   }
+}
+
+/** Resalta la palabra i (las .palabra de el, en orden); con -1, ninguna. */
+function resaltarPalabra(el, i) {
+  el.querySelectorAll(".palabra").forEach((p, k) => p.classList.toggle("sonando", k === i));
 }
 
 /* ---------- Iconos de ojo (modos) ---------- */
@@ -1150,7 +1172,8 @@ class VistaSpelling {
     this.aciertos = this.hechas = 0;
     this.marcador = crear("div", {class: "marcador"});
     this.robot = new Robot(() => this.objetivo && this.objetivo.nombre,
-                           {grande: true, alCambiar: () => this.arrastre.actualizar()});
+                           {grande: true, alCambiar: () => this.arrastre.actualizar(),
+                            alPalabra: i => { if (this.acabada) resaltarPalabra(this.casillas, i); }});
     this.casillas = crear("div", {class: "casillas"});
     this.lamina = crear("div", {class: "lamina"});
     this.hueco = crear("div", {class: "hueco"}, this.lamina);
@@ -1584,7 +1607,7 @@ class VistaFrasePrueba {
       if (!this.elegido.every(Boolean)) return null;
       if (!this.corregida) this.comprobar();
       return this.correctas.join(" ");
-    }, {alCambiar: () => this.actualizarSiguiente()});
+    }, {alCambiar: () => this.actualizarSiguiente(), alPalabra: i => resaltarPalabra(this.frase, i)});
     this.siguienteBtn = crear("button", {class: "boton fuerte solo-raton", onclick: () => this.siguiente()}, "Siguiente ▶");
     // El robot, al lado de la frase y no abajo del todo: en Android la barra del sistema lo tapaba
     const cajas = crear("div", {class: "cajas"}, crear("div", {class: "caja pasos"}, ...this.filas),
@@ -1683,9 +1706,13 @@ class VistaFrasePrueba {
         return b;
       }));
     });
-    const respuesta = this.elegido.map(e => e || "___").join(" ") + (this.config.punto === false ? "" : ".");
+    // Ya corregida, siempre la frase buena, que es la que dice el robot: cada palabra se resalta al decirla
+    // (lo que había elegido mal se queda en rojo arriba)
+    const respuesta = (this.corregida ? this.correctas : this.elegido.map(e => e || "___")).join(" ")
+      + (this.config.punto === false ? "" : ".");
+    const palabras = respuesta.split(" ").flatMap((p, i) => [...(i ? [" "] : []), crear("span", {class: "palabra"}, p)]);
     this.frase.replaceChildren(...(this.pregunta ? [crear("div", {class: "pregunta"}, this.pregunta)] : []),
-                               crear("div", {}, respuesta));
+                               crear("div", {}, ...palabras));
     this.robot.activo = this.elegido.every(Boolean);
     this.actualizarSiguiente();
     this.marcador.textContent = textoMarcador(this, this.corregida);

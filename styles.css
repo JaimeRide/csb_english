@@ -779,3 +779,8 @@ button {
   animation: girar-movil 2.4s ease-in-out infinite;
 }
 @keyframes girar-movil { 0%, 25% { transform: rotate(-90deg); } 60%, 100% { transform: rotate(0); } }
+
+/* La palabra que está diciendo el robot */
+.frase .palabra, .casillas .palabra { border-radius: 6px; transition: background 0.1s, box-shadow 0.1s; }
+.palabra.sonando { background: #ffd94a; box-shadow: 4px 0 #ffd94a, -4px 0 #ffd94a; }
+.caja.frase { line-height: 1.4; }
