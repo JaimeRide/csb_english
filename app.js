@@ -634,16 +634,28 @@ function hablar(texto, alTerminar, alPalabra = () => {}, solo = 0) {
   const dispositivo = () => hablarDispositivo(solo ? texto.split(" ").slice(0, solo).join(" ") : texto, turno, terminar, alPalabra);
   if (!inicios || (solo && !inicios[solo])) return dispositivo();
 
-  const audio = new Audio(`audio/${voz.robot}/${clave}.ogg`);
+  const url = `audio/${voz.robot}/${clave}.ogg`;
+  const audio = new Audio();
   voz.audio = audio;
   const planB = () => { if (turno === voz.turno && voz.audio === audio) dispositivo(); };
   audio.onended = terminar;
   audio.onerror = planB;
-  audio.play().catch(planB);
+  const sonar = src => {
+    if (voz.audio !== audio) return;  // ya se ha cortado
+    audio.src = src;
+    audio.play().catch(planB);
+  };
+  let parar = Infinity;  // solo si no se puede recortar: se para sobre la marcha, menos exacto
+  if (solo) {
+    const fin = inicios[solo] - 0.07;  // en la pausa entre la pregunta y la respuesta
+    recortar(url, fin).then(sonar, () => { parar = fin - 0.05; sonar(url); });
+  } else {
+    sonar(url);
+  }
   let palabra = -1;
   const seguir = () => {
     if (voz.audio !== audio) return;
-    if (solo && audio.currentTime >= inicios[solo] - 0.07) {  // en la pausa
+    if (audio.currentTime >= parar) {
       audio.pause();
       return terminar();
     }
@@ -655,6 +667,34 @@ function hablar(texto, alTerminar, alPalabra = () => {}, solo = 0) {
   requestAnimationFrame(seguir);
   // Si el audio se queda colgado, se da por dicho: las pruebas esperan a que acabe para dejar seguir
   setTimeout(() => { if (voz.audio === audio) terminar(); }, 15000);
+}
+
+const recortes = new Map();  // url -> promesa del trozo, para no recortarlo cada vez que se repite
+
+/** El principio de un audio, hasta ese segundo, como un WAV aparte. Pararlo sobre la marcha no vale: los móviles
+ * tardan en callarse y se colaba el principio de la respuesta. */
+function recortar(url, fin) {
+  if (!recortes.has(url)) {
+    const trozo = (async () => {
+      const respuesta = await fetch(url);
+      if (!respuesta.ok) throw new Error(`${respuesta.status} ${url}`);
+      const sr = 22050;
+      const audio = await new OfflineAudioContext(1, 1, sr).decodeAudioData(await respuesta.arrayBuffer());
+      const n = Math.min(Math.round(fin * sr), audio.length), bajada = sr * 0.03;  // se apaga suave, sin chasquido
+      const muestras = Int16Array.from(audio.getChannelData(0).subarray(0, n),
+        (x, i) => Math.max(-1, Math.min(1, x * Math.min(1, (n - i) / bajada))) * 32767);
+      const c = new DataView(new ArrayBuffer(44));  // cabecera: PCM de 16 bits, mono
+      const texto = (pos, t) => [...t].forEach((l, i) => c.setUint8(pos + i, l.charCodeAt(0)));
+      texto(0, "RIFF"); c.setUint32(4, 36 + n * 2, true); texto(8, "WAVEfmt ");
+      c.setUint32(16, 16, true); c.setUint16(20, 1, true); c.setUint16(22, 1, true);
+      c.setUint32(24, sr, true); c.setUint32(28, sr * 2, true); c.setUint16(32, 2, true); c.setUint16(34, 16, true);
+      texto(36, "data"); c.setUint32(40, n * 2, true);
+      return URL.createObjectURL(new Blob([c, muestras], {type: "audio/wav"}));
+    })();
+    recortes.set(url, trozo);
+    trozo.catch(() => recortes.delete(url));
+  }
+  return recortes.get(url);
 }
 
 /** Voz del dispositivo, con la frase entera de una vez (por palabras queda muy cortado). */
