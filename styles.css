@@ -788,3 +788,12 @@ button {
 .frase .palabra, .casillas .palabra { border-radius: 6px; transition: background 0.1s, box-shadow 0.1s; }
 .palabra.sonando { background: #ffd94a; box-shadow: 4px 0 #ffd94a, -4px 0 #ffd94a; }
 .caja.frase { line-height: 1.4; }
+
+/* Pruebas con pregunta: el robot (azul) la dice y, debajo, el avatar contesta */
+.botones-voz { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.robot[hidden], .pregunta[hidden] { display: none; }
+.robot.pregunta { background: #d3e9fb; padding: 4px 8px; }
+.robot.pregunta.hablando { background: var(--amarillo); }
+.robot.con-avatar { justify-content: center; }
+.cara-avatar { height: 100%; aspect-ratio: 1; background: no-repeat 50% 1% / 92% auto; }
+.robot:disabled .cara-avatar { opacity: 0.35; }

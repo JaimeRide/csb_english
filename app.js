@@ -617,8 +617,9 @@ function callar() {
 }
 
 /** Dice el texto en inglés. alTerminar(cortado) se llama al acabar o si se corta;
- * alPalabra(i), al empezar cada palabra. */
-function hablar(texto, alTerminar, alPalabra = () => {}) {
+ * alPalabra(i), al empezar cada palabra. Con solo, dice nada más que las primeras palabras
+ * (la pregunta: está grabada junto con su respuesta, con una pausa en medio). */
+function hablar(texto, alTerminar, alPalabra = () => {}, solo = 0) {
   callar();
   const turno = voz.turno;
   voz.pendiente = alTerminar;
@@ -629,18 +630,23 @@ function hablar(texto, alTerminar, alPalabra = () => {}) {
     alTerminar(false);
   };
   const clave = claveAudio(texto);
-  if (!AUDIOS[voz.robot] || !AUDIOS[voz.robot].has(clave)) return hablarDispositivo(texto, turno, terminar, alPalabra);
+  const inicios = AUDIOS[voz.robot] && AUDIOS[voz.robot].get(clave);
+  const dispositivo = () => hablarDispositivo(solo ? texto.split(" ").slice(0, solo).join(" ") : texto, turno, terminar, alPalabra);
+  if (!inicios || (solo && !inicios[solo])) return dispositivo();
 
   const audio = new Audio(`audio/${voz.robot}/${clave}.ogg`);
   voz.audio = audio;
-  const planB = () => { if (turno === voz.turno && voz.audio === audio) hablarDispositivo(texto, turno, terminar, alPalabra); };
+  const planB = () => { if (turno === voz.turno && voz.audio === audio) dispositivo(); };
   audio.onended = terminar;
   audio.onerror = planB;
   audio.play().catch(planB);
-  const inicios = AUDIOS[voz.robot].get(clave);
   let palabra = -1;
   const seguir = () => {
     if (voz.audio !== audio) return;
+    if (solo && audio.currentTime >= inicios[solo] - 0.07) {  // en la pausa
+      audio.pause();
+      return terminar();
+    }
     // un pelín antes de que suene, que el ojo tarda más que el oído
     const i = audio.currentTime > 0 ? inicios.findLastIndex((t, k) => !k || t <= audio.currentTime + 0.04) : -1;
     if (i !== palabra) alPalabra(palabra = i);
@@ -784,8 +790,9 @@ class Robot {
 
   pulsar() {
     if (this.el.disabled) return;
-    const frase = this.texto();
-    if (!frase) return;
+    const dicho = this.texto();  // el texto, o {texto, solo}: solo sus primeras palabras
+    if (!dicho) return;
+    const {texto, solo} = dicho.texto ? dicho : {texto: dicho};
     const turno = ++this.turno;
     clearInterval(this.reloj);
     this.hablando = true;
@@ -793,7 +800,7 @@ class Robot {
     this.pintar();
     if (this.alCambiar) this.alCambiar();
     const alPalabra = i => { if (this.alPalabra) this.alPalabra(i); };
-    hablar(frase, cortado => {
+    hablar(texto, cortado => {
       alPalabra(-1);
       if (turno !== this.turno) return;  // se volvió a pulsar: sigue la nueva
       clearInterval(this.reloj);
@@ -802,7 +809,21 @@ class Robot {
       this.pintar();
       if (this.alCambiar) this.alCambiar();
       if (this.alTerminar) this.alTerminar(cortado);
-    }, alPalabra);
+    }, alPalabra, solo);
+  }
+}
+
+/** Botón como el del robot, pero con la cara del avatar: dice lo que contesta el niño. */
+class BotonAvatar extends Robot {
+  pintar() {
+    const src = dibujoAvatar(avatarActual(), "front");
+    if (this.src !== src) {
+      this.src = src;
+      this.el.classList.add("con-avatar");
+      this.el.setAttribute("aria-label", "Responder");
+      this.el.innerHTML = `<span class="cara-avatar" style="background-image: url(${src})"></span>` + SVG_BOCADILLO;
+    }
+    this.el.classList.toggle("hablando", this.hablando);
   }
 }
 
@@ -810,6 +831,9 @@ class Robot {
 function resaltarPalabra(el, i) {
   el.querySelectorAll(".palabra").forEach((p, k) => p.classList.toggle("sonando", k === i));
 }
+
+/** La frase, con cada palabra en su .palabra. */
+const enPalabras = frase => frase.split(" ").flatMap((p, i) => [...(i ? [" "] : []), crear("span", {class: "palabra"}, p)]);
 
 /* ---------- Iconos de ojo (modos) ---------- */
 
@@ -1592,19 +1616,28 @@ class VistaFrasePrueba {
     new ResizeObserver(() => this.redimensionar()).observe(this.hueco);
 
     this.filas = [0, 1, 2, 3].map(() => crear("div", {class: "paso"}));
-    this.frase = crear("div", {class: "caja frase"});
+    this.textoPregunta = crear("div", {class: "pregunta"});
+    this.textoRespuesta = crear("div");
+    this.frase = crear("div", {class: "caja frase"}, this.textoPregunta, this.textoRespuesta);
 
     // El robot comprueba y dice la frase correcta: se activa cuando están todos los pasos elegidos.
-    // Después se pasa a la siguiente arrastrando (o con Siguiente en el ordenador)
-    this.robot = new Robot(() => {
+    // Después se pasa a la siguiente arrastrando (o con Siguiente en el ordenador).
+    // Si hay pregunta, el robot solo la dice, cuando se quiera, y el que comprueba y contesta es el avatar.
+    const responder = () => {
       if (!this.elegido.every(Boolean)) return null;
       if (!this.corregida) this.comprobar();
       return this.correctas.join(" ");
-    }, {alCambiar: () => this.actualizarSiguiente(), alPalabra: i => resaltarPalabra(this.frase, i)});
+    };
+    const alCambiar = () => this.actualizarSiguiente();
+    this.robot = new Robot(() => this.pregunta
+      ? {texto: `${this.pregunta} ${this.correctas.join(" ")}`, solo: this.pregunta.split(" ").length} : responder(),
+      {alCambiar, alPalabra: i => resaltarPalabra(this.pregunta ? this.textoPregunta : this.textoRespuesta, i)});
+    this.avatar = new BotonAvatar(responder, {alCambiar, alPalabra: i => resaltarPalabra(this.textoRespuesta, i)});
     this.siguienteBtn = crear("button", {class: "boton fuerte solo-raton", onclick: () => this.siguiente()}, "Siguiente ▶");
     // El robot, al lado de la frase y no abajo del todo: en Android la barra del sistema lo tapaba
     const cajas = crear("div", {class: "cajas"}, crear("div", {class: "caja pasos"}, ...this.filas),
-                        crear("div", {class: "fila-frase"}, this.frase, this.robot.el));
+                        crear("div", {class: "fila-frase"}, this.frase,
+                              crear("div", {class: "botones-voz"}, this.robot.el, this.avatar.el)));
     this.arrastre = arrastre(this.hueco, this.marco, {
       siguiente: () => this.siguiente(), puedeSiguiente: () => this.puedeSeguir,
       anterior: null, puedeAnterior: () => false});
@@ -1644,6 +1677,9 @@ class VistaFrasePrueba {
     if (this.dibujo) this.lienzo = this.dibujo();
     this.corregida = false;
     this.robot.ponerAnimo(null);
+    this.robot.el.classList.toggle("pregunta", Boolean(this.pregunta));
+    this.avatar.el.hidden = this.textoPregunta.hidden = !this.pregunta;
+    this.textoPregunta.replaceChildren(...enPalabras(this.pregunta || ""));
     // Los pasos que no se eligen en este nivel ya vienen puestos
     this.elegido = this.correctas.map((c, i) => this.pasos.includes(i) ? null : c);
 
@@ -1655,6 +1691,7 @@ class VistaFrasePrueba {
   /** Al cambiar de avatar o de asistente: el mismo ejercicio, con los nuevos. */
   repintar() {
     if (!this.dibujo) return;
+    this.avatar.pintar();
     this.lienzo = this.dibujo();
     this.marco.replaceChildren(this.lienzo);
     this.arrastre.actualizar();
@@ -1668,7 +1705,7 @@ class VistaFrasePrueba {
   }
 
   /** Corregida y con la frase ya dicha por el robot: así se para a escucharla antes de seguir. */
-  get puedeSeguir() { return this.corregida && !this.robot.hablando; }
+  get puedeSeguir() { return this.corregida && !this.robot.hablando && !this.avatar.hablando; }
 
   actualizarSiguiente() {
     this.siguienteBtn.disabled = !this.puedeSeguir;
@@ -1703,10 +1740,10 @@ class VistaFrasePrueba {
     // (lo que había elegido mal se queda en rojo arriba)
     const respuesta = (this.corregida ? this.correctas : this.elegido.map(e => e || "___")).join(" ")
       + (this.config.punto === false ? "" : ".");
-    const palabras = respuesta.split(" ").flatMap((p, i) => [...(i ? [" "] : []), crear("span", {class: "palabra"}, p)]);
-    this.frase.replaceChildren(...(this.pregunta ? [crear("div", {class: "pregunta"}, this.pregunta)] : []),
-                               crear("div", {}, ...palabras));
-    this.robot.activo = this.elegido.every(Boolean);
+    this.textoRespuesta.replaceChildren(...enPalabras(respuesta));
+    const completa = this.elegido.every(Boolean);
+    this.robot.activo = Boolean(this.pregunta) || completa;
+    this.avatar.activo = completa;
     this.actualizarSiguiente();
     this.marcador.textContent = textoMarcador(this, this.corregida);
   }
@@ -1719,10 +1756,14 @@ class VistaFrasePrueba {
   }
 
   tecla(e) {
+    if (e.key === " " && this.pregunta) {  // espacio: escuchar la pregunta
+      this.robot.pulsar();
+      return true;
+    }
     if (e.key !== "Enter") return false;
-    // Intro: comprueba con el robot y, ya comprobada, pasa a la siguiente
+    // Intro: comprueba y, ya comprobada, pasa a la siguiente
     if (this.puedeSeguir) this.siguiente();
-    else if (!this.corregida) this.robot.pulsar();
+    else if (!this.corregida) (this.pregunta ? this.avatar : this.robot).pulsar();
     return true;
   }
 }

@@ -108,4 +108,24 @@ def tiempos(voz, texto, audio, sr, velocidad):
         return [0.0]
     otro, inicios, _ = sintetizar(voz, texto, velocidad)
     mapa = emparejar(espectro(otro, sr), espectro(audio, sr))
-    return [round(mapa[min(int(i / sr / SALTO), len(mapa) - 1)] * SALTO, 2) for i in inicios]
+    salida = [round(mapa[min(int(i / sr / SALTO), len(mapa) - 1)] * SALTO, 2) for i in inicios]
+    # Tras una pregunta, justo al acabar la pausa: la app corta ahí para decir solo la pregunta
+    for n, palabra in enumerate(texto.split()[:-1], 1):
+        if palabra.endswith("?"):
+            salida[n] = fin_pausa(audio, sr, salida[n - 1] + 0.1, salida[n])
+    return salida
+
+
+def fin_pausa(audio, sr, desde, hasta):
+    """Segundo en que acaba la pausa más larga de las que empiezan entre desde y hasta."""
+    tramo = int(sr * 2 * SALTO)
+    energia = np.sqrt(np.convolve(audio ** 2, np.ones(tramo) / tramo, "same")[::tramo // 2])
+    callado = energia < 0.08 * np.sqrt(np.mean(audio ** 2))
+    mejor, k = (0, hasta), int(desde / SALTO)
+    while k <= min(hasta / SALTO, len(callado) - 1):
+        fin = k
+        while fin < len(callado) and callado[fin]:
+            fin += 1
+        mejor = max(mejor, (fin - k, round(fin * SALTO, 2)))
+        k = max(fin, k + 1)
+    return mejor[1]
