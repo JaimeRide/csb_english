@@ -176,7 +176,7 @@ async function precargar() {
   const srcs = TARJETAS.flatMap(t => t.variantes || [t.archivo]).concat(
     ["img/icons/hand_up.png", "img/icons/brush.png", "img/icons/robot.png", dibujoPirata("boy"), dibujoPirata("girl")],
     AVATARES.flatMap(a => ["front", "side", "mi", "tu", "alla"].map(v => dibujoAvatar(a, v))),
-    ROBOTS.flatMap(r => [...Object.keys(POSES).map(pose => cuerpoRobot(r, pose)), frenteRobot(r)]));
+    ROBOTS.flatMap(r => Object.keys(POSES).map(pose => cuerpoRobot(r, pose))), [frenteRobot()]);
   await Promise.all(srcs.map(async s => listas.set(s, await cargar(s))));
 }
 
@@ -394,18 +394,15 @@ function cuerpoRobot(robot, pose) {
     ${[...brazos].reverse().map(b => dibujoBrazo[b]).join("")}</svg>`);
 }
 
-/** El otro asistente de frente (It, en el enfoque nuevo): de lado solo se le verían una oreja y un brazo,
- * y en Grammar se cuentan. Codos y rodillas, con una bolita. */
-function frenteRobot(robot) {
+/** El robot de It, de frente: de lado solo se le verían una oreja y un brazo, y en Grammar se cuentan.
+ * Codos y rodillas, con una bolita. Sin lazo ni bigote: con ellos parecía niña o niño y decían She o He. */
+function frenteRobot() {
   const N = "#282828", gris = "#c8d2dc", oscuro = "#aab7c4";
   const tubo = (d, g = 13, color = gris) => `<path d="${d}" fill="none" stroke="${N}" stroke-width="${g + 7}" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="${d}" fill="none" stroke="${color}" stroke-width="${g}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const bola = (x, y) => `<circle cx="${x}" cy="${y}" r="7" fill="${oscuro}" stroke="${N}" stroke-width="3"/>`;
   const mano = x => `<circle cx="${x}" cy="210" r="10.5" fill="#f4f7fa" stroke="${N}" stroke-width="3.5"/>`;
   const ojo = x => `<ellipse cx="${x}" cy="50" rx="9" ry="10" fill="white" stroke="${N}" stroke-width="3.5"/><circle cx="${x}" cy="51" r="4" fill="${N}"/>`;
-  const adorno = robot.adorno === "bigote"
-    ? `<path d="M100 70 C94 64 84 65 76 75 C84 73 92 76 100 74 C108 76 116 73 124 75 C116 65 106 64 100 70 Z" fill="#5a3a1e" stroke="${N}" stroke-width="1.5"/>`
-    : `<g stroke="${N}" stroke-width="2" stroke-linejoin="round" fill="#f06aa0"><path d="M130 20 L114 10 L116 32 Z"/><path d="M130 20 L146 10 L144 32 Z"/><circle cx="130" cy="20" r="5"/></g>`;
   return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 0 140 292" width="280" height="584">
     ${tubo("M88 208 V266", 15)}${tubo("M112 208 V266", 15)}${bola(88, 238)}${bola(112, 238)}
     <path d="M94 289 H62 a13 14 0 0 1 13 -19 H94 Z" fill="${gris}" stroke="${N}" stroke-width="3.5" stroke-linejoin="round"/>
@@ -417,7 +414,7 @@ function frenteRobot(robot) {
     <line x1="100" y1="6" x2="100" y2="20" stroke="${N}" stroke-width="4"/><circle cx="100" cy="9" r="7" fill="#e64646" stroke="${N}" stroke-width="2"/>
     <rect x="42" y="44" width="16" height="28" rx="4" fill="${N}"/><rect x="142" y="44" width="16" height="28" rx="4" fill="${N}"/>
     <rect x="55" y="20" width="90" height="76" rx="16" fill="${gris}" stroke="${N}" stroke-width="4"/>
-    ${ojo(80)}${ojo(120)}<line x1="86" y1="82" x2="114" y2="82" stroke="${N}" stroke-width="4" stroke-linecap="round"/>${adorno}</svg>`);
+    ${ojo(80)}${ojo(120)}<line x1="86" y1="82" x2="114" y2="82" stroke="${N}" stroke-width="4" stroke-linecap="round"/></svg>`);
 }
 
 /** Quién sale en el dibujo de un sujeto, de izquierda a derecha. El avatar y el asistente conversan, siempre
@@ -460,9 +457,9 @@ function escena(sujeto, {varios = false, pregunta = false, figuras = null, habla
     return [yo, asistente("yo", true), deRobot(otro, "yo", {foco: true, separacion: -0.12, dice: pregunta})];
   }
   // los piratas, algo más altos: el sombrero cuenta en el alto y si no se quedaban más bajitos que los niños
-  // It: con el enfoque nuevo, el otro asistente, de frente y en color
+  // It: con el enfoque nuevo, un robot como los asistentes, de frente y en color
   const dibujos = sujeto !== "It" ? (figuras || figurasDe(sujeto)).map(srcFigura)
-    : habla === "avatar" ? [frenteRobot(otro)] : SUJETOS.It.dibujos;
+    : habla === "avatar" ? [frenteRobot()] : SUJETOS.It.dibujos;
   const terceros = dibujos.map((src, i) => ({src, alto: src.includes("pirate_") ? 1.1 : 1, foco: true, ...(i > 0 && {separacion: -0.05})}));
   if (habla === "avatar") {
     return [...terceros, {src: dibujoAvatar(avatarActual(), "alla"), alto: 1, dice: true, separacion: 0.06},
@@ -1842,6 +1839,13 @@ class VistaFrasePrueba {
     this.marco.replaceChildren(this.lienzo);
     this.mostrar();
     this.redimensionar();
+    // Con pregunta, el asistente la hace solo al aparecer (el botón sigue ahí para repetirla)
+    const pregunta = this.pregunta;
+    if (pregunta) {
+      setTimeout(() => {
+        if (this.el.isConnected && this.pregunta === pregunta && !this.corregida && !this.robot.hablando) this.robot.pulsar();
+      }, 400);
+    }
   }
 
   /** Al cambiar de avatar o de asistente: el mismo ejercicio, con los nuevos. */

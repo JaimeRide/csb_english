@@ -1,6 +1,6 @@
 // Generado por actualizar_web.py: no editar a mano
 window.DATOS = {
- "version": "99eac13f5d",
+ "version": "3de72fd0f2",
  "tarjetas": [
   {
    "tipo": "body",
