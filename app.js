@@ -437,10 +437,19 @@ function escena(sujeto, {varios = false, pregunta = false, figuras = null, habla
   };
   const asistente = (pose, foco = false) => deRobot(robot, pose, {foco, dice: !pregunta, pregunta});
   yo.dice = pregunta && sujeto !== "We";
-  if (habla === "avatar" && (sujeto === "I" || sujeto === "You")) {
-    const mi = sujeto === "I" || pregunta;  // en una pregunta, "you" es el avatar, que contesta "I…"
-    return [{src: dibujoAvatar(avatarActual(), mi ? "mi" : "tu"), alto: 1, foco: mi, dice: true},
-            deRobot(robot, "quieto", {foco: !mi, pregunta})];
+  if (habla === "avatar") {
+    const avatarQue = pose => ({src: dibujoAvatar(avatarActual(), pose), alto: 1, dice: true});
+    // We: el avatar y su asistente, pegados y señalándose; en una pregunta, el "you" de varios contesta "we"
+    if (sujeto === "We" || (pregunta && sujeto === "You" && varios)) {
+      return [{...avatarQue("mi"), foco: true}, deRobot(robot, pregunta ? "quieto" : "yo", {foco: true, separacion: -0.02, pregunta})];
+    }
+    // en una pregunta, "you" es el avatar, que contesta "I…"
+    if (sujeto === "I" || (pregunta && sujeto === "You")) return [{...avatarQue("mi"), foco: true}, deRobot(robot, "quieto", {pregunta})];
+    // You: el asistente; con varios, también el otro asistente, a su lado
+    if (sujeto === "You") {
+      return [avatarQue("tu"), deRobot(robot, "quieto", {foco: true}),
+              ...(varios ? [deRobot(otro, "quieto", {foco: true, separacion: -0.12})] : [])];
+    }
   }
   if (sujeto === "I") return [yo, asistente("yo", true)];
   if (sujeto === "You") {
@@ -1669,7 +1678,7 @@ const ADVERBIOS = ["always", "sometimes", "never"];
 function baseRutina(sujeto, t) {
   const [v, ...resto] = t.nombre.split(" ");
   const varios = sujeto === "You" && Math.random() < 0.5;
-  return {sujeto, tarjeta: t, v, resto: resto.join(" "), archivo: cara(t, azar(carasDe(sujeto))), varios};
+  return {sujeto, tarjeta: t, v, resto: resto.join(" "), archivo: cara(t, azar(carasDe(sujeto, "avatar"))), varios};
 }
 const rutinasDe = tarjetas => tarjetas.filter(t => t.tipo === "routine");
 
@@ -1682,7 +1691,7 @@ const APARTADOS_RUTINA = [
      const b = baseRutina(s, t);
      const correctas = [s, formaVerbo(s, b.v), b.resto];
      return {texto: correctas.join(" "), correctas, opciones: [[s], [b.v, conS(b.v)], [b.resto]],
-             dibujo: () => componerSujeto(s, [b.archivo], {varios: b.varios})};
+             dibujo: () => componerSujeto(s, [b.archivo], {varios: b.varios, habla: "avatar"})};
    }))},
   {clave: "dontDoesnt", nombre: "Don't / doesn't", tipos: ["routine"], pasos: [1],
    // ✓ "He plays football" / ✗ "He doesn't play football"
@@ -1692,7 +1701,7 @@ const APARTADOS_RUTINA = [
      const correctas = [s, verbo, b.resto];
      return {texto: correctas.join(" "), correctas,
              opciones: [[s], [b.v, conS(b.v), `don't ${b.v}`, `doesn't ${b.v}`], [b.resto]],
-             dibujo: () => componerSujeto(s, [b.archivo], {marca: si ? "si" : "no", varios: b.varios})};
+             dibujo: () => componerSujeto(s, [b.archivo], {marca: si ? "si" : "no", varios: b.varios, habla: "avatar"})};
    })))},
   {clave: "doDoes", nombre: "Do / does?", tipos: ["routine"], pasos: [0, 2],
    // "Does she play football?" ✓ "Yes, she does" / ✗ "No, she doesn't" (a "you" se contesta con "I", o con "we" si son varios)
@@ -1706,7 +1715,7 @@ const APARTADOS_RUTINA = [
        const correctas = [si ? "Yes," : "No,", quien, aux];
        return {pregunta, texto: `${pregunta} ${correctas.join(" ")}`, correctas,
                opciones: [["Yes,", "No,"], [quien], ["do", "does", "don't", "doesn't"]],
-               dibujo: () => componerSujeto(s, [b.archivo], {marca: si ? "si" : "no", varios: b.varios, pregunta: true})};
+               dibujo: () => componerSujeto(s, [b.archivo], {marca: si ? "si" : "no", varios: b.varios, pregunta: true, habla: "avatar"})};
      })))},
   {clave: "onDays", nombre: "On Mondays", tipos: ["routine", "day"], pasos: [0, 2],
    // "On Mondays I play football": el día del calendario y play o plays
@@ -1718,7 +1727,7 @@ const APARTADOS_RUTINA = [
        const otros = barajar(dias.filter(o => o !== d)).slice(0, 2);
        const opcionesDia = [d, ...otros].sort((x, y) => dias.indexOf(x) - dias.indexOf(y)).map(o => `On ${o.nombre}s`);
        return {texto: correctas.join(" "), correctas, opciones: [opcionesDia, [s], [b.v, conS(b.v)], [b.resto]],
-               dibujo: () => componerSujeto(s, [d.archivo, b.archivo], {varios: b.varios})};
+               dibujo: () => componerSujeto(s, [d.archivo, b.archivo], {varios: b.varios, habla: "avatar"})};
      })));
    }},
   {clave: "frecuencia", nombre: "Always / sometimes / never", tipos: ["routine"], pasos: [1, 2],
@@ -1729,7 +1738,7 @@ const APARTADOS_RUTINA = [
      const semana = adv === "always" ? Array(5).fill(true) : adv === "never" ? Array(5).fill(false) : algunos;
      const correctas = [s, adv, formaVerbo(s, b.v), b.resto];
      return {texto: correctas.join(" "), correctas, opciones: [[s], ADVERBIOS, [b.v, conS(b.v)], [b.resto]],
-             dibujo: () => componerSujeto(s, [b.archivo], {semana, varios: b.varios})};
+             dibujo: () => componerSujeto(s, [b.archivo], {semana, varios: b.varios, habla: "avatar"})};
    })))},
 ];
 
@@ -2088,12 +2097,12 @@ vistas.serNoPrueba = new VistaFrasePrueba({pasos: [1], nuevo: nuevoSerNo, habla:
 for (const apartado of APARTADOS_RUTINA) {
   vistas[apartado.clave + "Estudio"] = new VistaVocabulario({
     preparar: tarjetas => barajar(apartado.frases(tarjetas)),
-    dibujo: f => f.dibujo(), texto: f => f.texto, proporcion: 0.92, clase: "tarjeta-frase"});
+    dibujo: f => f.dibujo(), texto: f => f.texto, proporcion: 0.92, clase: "tarjeta-frase", habla: "avatar"});
   vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({pasos: apartado.pasos, nuevo: (tarjetas, estado) => {
     if (!estado.frases || !estado.frases.length) estado.frases = barajar(apartado.frases(tarjetas));
     const f = estado.frases.pop();
     return {opciones: f.opciones, correctas: f.correctas, pregunta: f.pregunta, dibujo: f.dibujo};
-  }});
+  }, habla: "avatar"});
 }
 let vistaActual = null;
 

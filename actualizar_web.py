@@ -198,7 +198,9 @@ def textos_a_decir(tarjetas):
             DICE_NINO.add(f"It hasn't got a {t['nombre']}")
             textos.add(f"It hasn't got a {t['nombre']}")
         if t["tipo"] == "routine":
-            textos |= frases_rutina(t["nombre"], [d["nombre"] for d in tarjetas if d["tipo"] == "day"])
+            rutina = frases_rutina(t["nombre"], [d["nombre"] for d in tarjetas if d["tipo"] == "day"])
+            DICE_NINO.update(f for f in rutina if "?" not in f)  # las preguntas las hace el asistente
+            textos |= rutina
         if t["tipo"] != "classroom":
             continue
         for demo, verbo, es_plural, _ in DEMOSTRATIVOS:
