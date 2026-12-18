@@ -42,8 +42,8 @@ const APARTADOS_DEMOSTRATIVOS = [
 const PARTES_CUERPO = {eye: 2, ear: 2, arm: 2, hand: 2, leg: 2, foot: 2,
                        head: 1, mouth: 1, nose: 1, tongue: 1, neck: 1, chin: 1, cheek: 2, elbow: 2, knee: 2};
 // finger no sale en Grammar: serían "ten fingers" (no caben en el dibujo ni en How many?)
-// Sujetos: verbo y cuántas personas son (They: el niño y la niña, el doble de todo). Habla el asistente:
-// I es él, You el avatar del niño y los demás, los de dibujos (ver escena()).
+// Sujetos: verbo y cuántas personas son. Habla el asistente: I es él, You el avatar del niño, It el robot y
+// He, She y They, personajes en color (otros avatares o piratas: ver figurasDe() y escena()).
 // partes: solo esas partes del cuerpo (los robots no tienen nariz, lengua, barbilla ni cuello).
 // En How many? el asistente pregunta y el avatar contesta: a "you" se responde con I
 // ("How many eyes have you got?" "I have got two eyes")
@@ -51,12 +51,16 @@ const PARTES_ROBOT = ["eye", "ear", "mouth", "head", "arm", "hand", "leg", "foot
 const SUJETOS = {
   I: {verbo: "have got", personas: 1, sinPregunta: true, partes: PARTES_ROBOT},
   You: {verbo: "have got", personas: 1, responde: "I"},
-  He: {dibujos: ["img/icons/boy.png"], verbo: "has got", personas: 1},
-  She: {dibujos: ["img/icons/girl.png"], verbo: "has got", personas: 1},
+  He: {verbo: "has got", personas: 1},
+  She: {verbo: "has got", personas: 1},
   It: {dibujos: ["img/icons/robot.png"], verbo: "has got", personas: 1, partes: PARTES_ROBOT},
   We: {verbo: "have got", personas: 2},  // solo Unit 3
-  They: {dibujos: ["img/icons/boy.png", "img/icons/girl.png"], verbo: "have got", personas: 2},
+  They: {verbo: "have got", personas: 2},
 };
+// Los piratas tienen un ojo (el parche), una mano (el garfio), una pierna y un pie (la pata de palo).
+// Con knee no salen: la pata de palo empieza en la rodilla y no se sabe cuántas tienen (igual que en actualizar_web.py)
+const PIRATA = {eye: 1, hand: 1, leg: 1, foot: 1};
+const SIN_PIRATA = ["knee"];
 const TODOS_SUJETOS = ["I", "You", "He", "She", "It", "They"];
 // To be con Feelings ("I am happy", "They are tired"): verbo de cada sujeto y qué cara pone
 // (la del niño o la de la niña de cada tarjeta de Feelings; They, las dos): con You, la del avatar; con I,
@@ -160,7 +164,7 @@ function cargar(src) {
 const listas = new Map();  // src -> Image ya cargada (tras precargar todo)
 async function precargar() {
   const srcs = TARJETAS.flatMap(t => t.variantes || [t.archivo]).concat(
-    ["img/icons/hand_up.png", "img/icons/brush.png", "img/icons/boy.png", "img/icons/girl.png", "img/icons/robot.png"],
+    ["img/icons/hand_up.png", "img/icons/brush.png", "img/icons/robot.png", dibujoPirata("boy"), dibujoPirata("girl")],
     AVATARES.flatMap(a => [dibujoAvatar(a, "front"), dibujoAvatar(a, "side")]),
     ROBOTS.flatMap(r => Object.keys(POSES).map(pose => cuerpoRobot(r, pose))));
   await Promise.all(srcs.map(async s => listas.set(s, await cargar(s))));
@@ -319,6 +323,27 @@ const generoAvatar = () => avatarActual().slice(0, -1);
 /** El amigo que acompaña al avatar en el You de varios: el del mismo número, del otro sexo. */
 const otroAvatar = () => (generoAvatar() === "boy" ? "girl" : "boy") + avatarActual().slice(-1);
 const dibujoAvatar = (nombre, vista) => `img/icons/avatar_${nombre}_${vista}.png`;
+const dibujoPirata = genero => `img/icons/pirate_${genero}.png`;
+
+/** Personajes de He, She y They: {genero, pirata, r}. Sin piratas, siempre los mismos (el niño y la niña de They);
+ * con piratas (partes del cuerpo), a veces lo son, y más con las partes en que tienen un número impar. */
+function figurasDe(sujeto, {piratas = false, parte = null} = {}) {
+  const generos = {He: ["boy"], She: ["girl"], They: ["boy", "girl"]}[sujeto];
+  if (!generos) return null;
+  if (!piratas) return generos.map(genero => ({genero, pirata: false, r: 0}));
+  const p = SIN_PIRATA.includes(parte) ? 0 : PIRATA[parte] ? 0.5 : 0.3;
+  return (sujeto === "They" ? [azar(["boy", "girl"]), azar(["boy", "girl"])] : generos)
+    .map(genero => ({genero, pirata: Math.random() < p, r: Math.random()}));
+}
+/** Dibujo de un personaje: el pirata, o un avatar de frente que no sea el del niño ni el de su amigo (You de varios). */
+function srcFigura({genero, pirata, r}) {
+  if (pirata) return dibujoPirata(genero);
+  const libres = AVATARES.filter(a => a.startsWith(genero) && a !== avatarActual() && a !== otroAvatar());
+  return dibujoAvatar(libres[Math.floor(r * libres.length)], "front");
+}
+/** Cuántas tienen de esa parte del cuerpo esos personajes. */
+const cuantasTienen = (parte, figuras) =>
+  figuras.reduce((t, f) => t + (f.pirata ? PIRATA[parte] ?? PARTES_CUERPO[parte] : PARTES_CUERPO[parte]), 0);
 
 /** Posturas del asistente, que mira a la izquierda (al avatar): izquierda y derecha del dibujo, y brazos. */
 const POSES = {
@@ -362,7 +387,7 @@ function cuerpoRobot(robot, pose) {
  * foco: de quién se habla; dice: de él sale el bocadillo grande; pregunta: le sale el "?" y el grande es del que
  * contesta (el avatar; en We, el otro asistente); separacion: con el de su izquierda (negativa, muy juntos:
  * They y We). varios: You con dos avatares. */
-function escena(sujeto, {varios = false, pregunta = false} = {}) {
+function escena(sujeto, {varios = false, pregunta = false, figuras = null} = {}) {
   const robot = ROBOTS.find(r => r.voz === voz.robot) || ROBOTS[0];
   const otro = ROBOTS.find(r => r !== robot);
   const yo = {src: dibujoAvatar(avatarActual(), "side"), alto: 1, foco: sujeto === "You"};
@@ -381,7 +406,9 @@ function escena(sujeto, {varios = false, pregunta = false} = {}) {
   if (sujeto === "We") {
     return [yo, asistente("yo", true), deRobot(otro, "yo", {foco: true, separacion: -0.12, dice: pregunta})];
   }
-  return [yo, asistente("otros"), ...SUJETOS[sujeto].dibujos.map((src, i) => ({src, alto: 1, foco: true, ...(i > 0 && {separacion: -0.05})}))];
+  // los piratas, algo más altos: el sombrero cuenta en el alto y si no se quedaban más bajitos que los niños
+  const dibujos = sujeto === "It" ? SUJETOS.It.dibujos : (figuras || figurasDe(sujeto)).map(srcFigura);
+  return [yo, asistente("otros"), ...dibujos.map((src, i) => ({src, alto: src.includes("pirate_") ? 1.1 : 1, foco: true, ...(i > 0 && {separacion: -0.05})}))];
 }
 
 const AZUL_PREGUNTA = "#d3e9fb";  // lo que pregunta el asistente: su bocadillo y su frase (.pregunta en styles.css)
@@ -473,8 +500,8 @@ function pintarBocadilloGrande(ctx, x, y, w, h, px, py) {
 }
 
 /** La conversación, con la parte del cuerpo n veces en el bocadillo. */
-function componerPersona(sujeto, tarjeta, n, pregunta = false) {
-  return componerSujeto(sujeto, Array(n).fill(tarjeta.archivo), {pregunta, grande: false});
+function componerPersona(sujeto, tarjeta, n, pregunta = false, figuras = null) {
+  return componerSujeto(sujeto, Array(n).fill(tarjeta.archivo), {pregunta, grande: false, figuras});
 }
 
 /** ✓ verde o ✗ roja en un círculo, centrado en (x, y): la esquina de la tarjetita. */
@@ -533,7 +560,7 @@ const ALTO_PERSONAS = 740;  // alto del lienzo de los ejercicios con personajes 
  * lo que dice: esos dibujos, en fila. grande: ocupan todo el bocadillo; si no, siempre el mismo
  * tamaño, haya los que haya. marca: ✓ / ✗ en el último dibujo. semana: además, 5 casillas de lunes a viernes
  * con ✓ / ✗. pregunta: el asistente solo lleva un "?" y los dibujos son la respuesta, en el bocadillo del que contesta. */
-function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana = null, varios = false, pregunta = false} = {}) {
+function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana = null, varios = false, pregunta = false, figuras = null} = {}) {
   const W = 800, H = ALTO_PERSONAS, margen = 8, relleno = 32, hueco = 36;
   const lienzo = crear("canvas");
   lienzo.width = W;
@@ -555,10 +582,10 @@ function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana =
   const bw = Math.max(dentro + 2 * relleno, 300), bh = Math.max(...piezas.map(p => p.h)) + 2 * relleno;
 
   // Todo junto, centrado a lo alto
-  const figuras = escena(sujeto, {varios, pregunta});
-  const medidas = medirEscena(figuras, W - 2 * margen, H - 3 * margen - bh);
+  const quienes = escena(sujeto, {varios, pregunta, figuras});
+  const medidas = medirEscena(quienes, W - 2 * margen, H - 3 * margen - bh);
   const by = (H - bh - medidas.alto * (1 + medidas.aire)) / 2;
-  const [px, py] = pintarEscena(ctx, figuras, medidas, W / 2, by + bh + medidas.alto * (1 + medidas.aire) - margen / 2);
+  const [px, py] = pintarEscena(ctx, quienes, medidas, W / 2, by + bh + medidas.alto * (1 + medidas.aire) - margen / 2);
   // El bocadillo, centrado, pero siempre por encima del que habla
   const bx = Math.max(margen, Math.min(W - margen - bw, Math.max(px + 70 - bw, Math.min(px - 70, (W - bw) / 2))));
   pintarBocadilloGrande(ctx, bx, by, bw, bh, px, py - 4);
@@ -1445,10 +1472,11 @@ function frasesCuerpo(tarjetas, apartado) {
     .filter(sujeto => tieneParte(sujeto, t.nombre) && !(apartado.pregunta && SUJETOS[sujeto].sinPregunta))
     .map(sujeto => {
     const {verbo, personas, responde} = SUJETOS[sujeto];
-    const n = PARTES_CUERPO[t.nombre] * personas;
+    const figuras = figurasDe(sujeto, {piratas: true, parte: t.nombre});
+    const n = figuras ? cuantasTienen(t.nombre, figuras) : PARTES_CUERPO[t.nombre] * personas;
     // sujeto: el del dibujo; quien: el de la frase (en How many?, a "you" se contesta con "I")
     const quien = apartado.pregunta && responde || sujeto;
-    const frase = {sujeto, quien, verbo, tarjeta: t, n};
+    const frase = {sujeto, quien, verbo, tarjeta: t, n, figuras};
     if (apartado.pregunta) {
       // "How many eyes has he got?" "He has got two eyes" ("one nose", no "a nose")
       frase.pregunta = `How many ${plural(t.nombre)} ${verbo.split(" ")[0]} ${sujeto.toLowerCase()} got?`;
@@ -1468,8 +1496,8 @@ const textoCuerpo = f => f.pregunta ? `${f.pregunta} ${f.respuesta}` : f.respues
 function nuevoCuerpo(tarjetas, estado, apartado) {
   if (!estado.frases || !estado.frases.length) estado.frases = barajar(frasesCuerpo(tarjetas, apartado));
   const actual = estado.frases.pop();
-  const {sujeto, quien, verbo, tarjeta, n} = actual;
-  const dibujo = () => componerPersona(sujeto, tarjeta, n, Boolean(apartado.pregunta));
+  const {sujeto, quien, verbo, tarjeta, n, figuras} = actual;
+  const dibujo = () => componerPersona(sujeto, tarjeta, n, Boolean(apartado.pregunta), figuras);
   const verbos = ["has got", "have got"];
   if (apartado.pregunta) {
     // Número (de one a four, ordenados) y la parte del cuerpo en singular o en plural
@@ -1478,14 +1506,14 @@ function nuevoCuerpo(tarjetas, estado, apartado) {
       correctas: [quien, verbo, NUMEROS[n - 1], n === 1 ? tarjeta.nombre : plural(tarjeta.nombre)],
       pregunta: actual.pregunta, dibujo};
   }
-  // La otra opción: la misma parte con otro número (an eye / two eyes) o una parte distinta
-  let otro;
-  if (n > 1 && Math.random() < 0.5) otro = cuantas(tarjeta.nombre, n === 2 ? 1 : 2);
-  else if (n === 1 && Math.random() < 0.3) otro = cuantas(tarjeta.nombre, 2);
-  else {
-    const otra = azar(tarjetas.filter(t => t !== tarjeta && tieneParte(sujeto, t.nombre)));
-    otro = cuantas(otra.nombre, PARTES_CUERPO[otra.nombre] * SUJETOS[sujeto].personas);
-  }
+  // La otra opción: la misma parte con otro número (an eye / two eyes: hay que contar) o una parte distinta,
+  // pero con el mismo número que la buena (si no, el número delataría cuál es sin mirar la palabra)
+  const cuantasDe = nombre => figuras ? cuantasTienen(nombre, figuras) : PARTES_CUERPO[nombre] * SUJETOS[sujeto].personas;
+  const pirata = figuras && figuras.some(f => f.pirata);
+  const mismoNumero = tarjetas.filter(t => t !== tarjeta && tieneParte(sujeto, t.nombre) && cuantasDe(t.nombre) === n
+    && !(pirata && SIN_PIRATA.includes(t.nombre)));
+  const otro = mismoNumero.length && Math.random() < 0.6 ? cuantas(azar(mismoNumero).nombre, n)
+    : cuantas(tarjeta.nombre, n === 1 ? 2 : n === 4 || Math.random() < 0.5 ? n - 1 : n + 1);
   return {
     opciones: [apartado.sujetos, verbos, barajar([actual.objeto, otro])],
     correctas: [sujeto, verbo, actual.objeto],
@@ -1978,7 +2006,7 @@ for (const {clave, demos, pasos} of APARTADOS_DEMOSTRATIVOS) {
 for (const apartado of APARTADOS_CUERPO) {
   vistas[apartado.clave + "Estudio"] = new VistaVocabulario({
     preparar: tarjetas => barajar([...tarjetas]).flatMap(t => frasesCuerpo([t], apartado)),
-    dibujo: f => componerPersona(f.sujeto, f.tarjeta, f.n, Boolean(f.pregunta)),
+    dibujo: f => componerPersona(f.sujeto, f.tarjeta, f.n, Boolean(f.pregunta), f.figuras),
     texto: textoCuerpo,
     proporcion: 0.92, clase: "tarjeta-frase"});
   vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({

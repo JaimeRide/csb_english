@@ -56,6 +56,20 @@ SUJETOS = [("I", "have got", 1, None), ("You", "have got", 1, None), ("He", "has
 # Has got / hasn't got: objetos de clase que salen (igual que en app.js)
 OBJETOS_TENER = ["backpack", "chair", "computer", "desk", "glue stick", "marker", "notebook",
                  "pencil", "pencil case", "sharpener"]
+# Los piratas tienen un ojo, una mano, una pierna y un pie; con knee no salen (igual que en app.js)
+PIRATA = {"eye": 1, "hand": 1, "leg": 1, "foot": 1}
+SIN_PIRATA = {"knee"}
+
+
+def cuantas_pueden(sujeto, personas, nombre):
+    """Cuántas puede tener de esa parte el sujeto: He, She y They pueden ser piratas (ver figurasDe en app.js)."""
+    v = PARTES_CUERPO[nombre]
+    if sujeto not in ("He", "She", "They"):
+        return {v * personas}
+    una = {v, v if nombre in SIN_PIRATA else PIRATA.get(nombre, v)}
+    return una if personas == 1 else {a + b for a in una for b in una}
+
+
 EXTENSIONES = {".png", ".jpg", ".jpeg", ".webp"}
 
 # El robot se dibuja con la misma función que la versión de escritorio
@@ -151,17 +165,17 @@ def textos_a_decir(tarjetas):
             for sujeto, verbo, personas, partes in SUJETOS:
                 if partes and nombre not in partes:
                     continue
-                n = veces * personas
-                objeto = (("an " if nombre[0] in "aeiou" else "a ") + nombre if n == 1
-                          else f"{NUMEROS[n - 1]} {plural(nombre)}")
-                textos.add(f"{sujeto} {verbo} {objeto}")
-                if sujeto == "I":
-                    continue
-                quien = "I" if sujeto == "You" else sujeto
-                respuesta = f"{quien} {verbo} {NUMEROS[n - 1]} {nombre if n == 1 else plural(nombre)}"
-                pregunta = f"How many {plural(nombre)} {verbo.split()[0]} {sujeto.lower()} got?"
-                textos.add(respuesta)
-                textos.add(f"{pregunta} {respuesta}")
+                for n in sorted(cuantas_pueden(sujeto, personas, nombre)):
+                    objeto = (("an " if nombre[0] in "aeiou" else "a ") + nombre if n == 1
+                              else f"{NUMEROS[n - 1]} {plural(nombre)}")
+                    textos.add(f"{sujeto} {verbo} {objeto}")
+                    if sujeto == "I":
+                        continue
+                    quien = "I" if sujeto == "You" else sujeto
+                    respuesta = f"{quien} {verbo} {NUMEROS[n - 1]} {nombre if n == 1 else plural(nombre)}"
+                    pregunta = f"How many {plural(nombre)} {verbo.split()[0]} {sujeto.lower()} got?"
+                    textos.add(respuesta)
+                    textos.add(f"{pregunta} {respuesta}")
         # To be con Feelings: "I am happy", "They are tired" y la negativa "She isn't happy"
         # (igual que SER y NO_SER en app.js)
         if t["tipo"] == "feeling":
@@ -302,11 +316,10 @@ def main():
             else:
                 tarjetas.append({"tipo": tipo, "nombre": nombre, "archivo": archivo})
 
-    for icono in ("hand_up.png", "brush.png", "boy.png", "girl.png", "robot.png",
+    for icono in ("hand_up.png", "brush.png", "robot.png", "pirate_boy.png", "pirate_girl.png",
                   *(f"avatar_{n}{i}_{v}.png" for n in ("boy", "girl") for i in (1, 2, 3, 4) for v in ("front", "side"))):
         shutil.copy2(TARJETAS / "icons" / icono, IMG / "icons" / icono)
-    for persona in ("boy.png", "girl.png", "robot.png"):
-        quitar_fondo(IMG / "icons" / persona)
+    quitar_fondo(IMG / "icons" / "robot.png")
 
     # Iconos de la app: el robot delante de la bandera del Reino Unido
     for tam in (192, 512):
