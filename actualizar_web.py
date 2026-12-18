@@ -317,7 +317,8 @@ def main():
                 tarjetas.append({"tipo": tipo, "nombre": nombre, "archivo": archivo})
 
     for icono in ("hand_up.png", "brush.png", "robot.png", "pirate_boy.png", "pirate_girl.png",
-                  *(f"avatar_{n}{i}_{v}.png" for n in ("boy", "girl") for i in (1, 2, 3, 4) for v in ("front", "side"))):
+                  *(f"avatar_{n}{i}_{v}.png" for n in ("boy", "girl") for i in (1, 2, 3, 4)
+                    for v in ("front", "side", "mi", "tu", "alla"))):
         shutil.copy2(TARJETAS / "icons" / icono, IMG / "icons" / icono)
     quitar_fondo(IMG / "icons" / "robot.png")
 
@@ -331,7 +332,15 @@ def main():
     textos = textos_a_decir(tarjetas)
     audios = {v: generar_audios(textos, v) for v in VOCES}
     # "Does he play football? Yes, he does": el avatar dice lo de detrás de la pregunta
-    audios[VOZ_NINO] = generar_audios(sorted({t.split("? ")[1] for t in textos if "? " in t}), VOZ_NINO)
+    dice_nino = {t.split("? ")[1] for t in textos if "? " in t}
+    # I / You, con el enfoque nuevo: lo dice el avatar; I es él (todas las partes) y You, el asistente (las del robot)
+    for nombre in sorted({t["nombre"] for t in tarjetas if t["tipo"] == "body"} & set(PARTES_CUERPO)):
+        n = PARTES_CUERPO[nombre]
+        objeto = ("an " if nombre[0] in "aeiou" else "a ") + nombre if n == 1 else f"{NUMEROS[n - 1]} {plural(nombre)}"
+        dice_nino.add(f"I have got {objeto}")
+        if nombre in PARTES_ROBOT:
+            dice_nino.add(f"You have got {objeto}")
+    audios[VOZ_NINO] = generar_audios(sorted(dice_nino), VOZ_NINO)
 
     # La versión cambia cuando cambia cualquier archivo, para que el móvil se actualice
     estaticos = ["index.html", "styles.css", "app.js", "manifest.webmanifest"]

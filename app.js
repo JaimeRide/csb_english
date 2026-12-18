@@ -59,6 +59,10 @@ const SUJETOS = {
 };
 // Los piratas tienen un ojo (el parche), una mano (el garfio), una pierna y un pie (la pata de palo).
 // Con knee no salen: la pata de palo empieza en la rodilla y no se sabe cuántas tienen (igual que en actualizar_web.py)
+// Enfoque nuevo (de momento, solo en I / You): habla el avatar, que es I, y You es el asistente, al que señala.
+// Se va pasando ejercicio a ejercicio (habla: "avatar" en el apartado)
+const SUJETOS_AVATAR = {I: {partes: null, sinPregunta: false}, You: {partes: PARTES_ROBOT}};
+const datosSujeto = (sujeto, habla) => ({...SUJETOS[sujeto], ...(habla === "avatar" && SUJETOS_AVATAR[sujeto])});
 const PIRATA = {eye: 1, hand: 1, leg: 1, foot: 1};
 const SIN_PIRATA = ["knee"];
 const TODOS_SUJETOS = ["I", "You", "He", "She", "It", "They"];
@@ -82,12 +86,12 @@ const APARTADOS_SER = [
   {clave: "toBe", nombre: "To be", pasos: [0, 1, 2]},
 ];
 /** ¿Sale esta parte del cuerpo con este sujeto? */
-const tieneParte = (sujeto, nombre) => Boolean(PARTES_CUERPO[nombre]) &&
-  (!SUJETOS[sujeto].partes || SUJETOS[sujeto].partes.includes(nombre));
+const tieneParte = (sujeto, nombre, habla = null) => Boolean(PARTES_CUERPO[nombre]) &&
+  (!datosSujeto(sujeto, habla).partes || datosSujeto(sujeto, habla).partes.includes(nombre));
 // Apartados de la Unit 2 en Grammar: qué sujetos salen y qué pasos se eligen en la prueba
 // (0 sujeto, 1 has got / have got, 2 parte del cuerpo; en How many?, 2 número y 3 parte del cuerpo)
 const APARTADOS_CUERPO = [
-  {clave: "iYou", nombre: "I / You", sujetos: ["I", "You"], pasos: [0]},
+  {clave: "iYou", nombre: "I / You", sujetos: ["I", "You"], pasos: [0], habla: "avatar"},
   {clave: "heShe", nombre: "He / She / It", sujetos: ["He", "She", "It"], pasos: [0]},
   {clave: "hasHave", nombre: "Has got / have got", sujetos: TODOS_SUJETOS, pasos: [1]},
   {clave: "howMany", nombre: "How many?", sujetos: TODOS_SUJETOS, pasos: [2, 3], pregunta: true},
@@ -165,7 +169,7 @@ const listas = new Map();  // src -> Image ya cargada (tras precargar todo)
 async function precargar() {
   const srcs = TARJETAS.flatMap(t => t.variantes || [t.archivo]).concat(
     ["img/icons/hand_up.png", "img/icons/brush.png", "img/icons/robot.png", dibujoPirata("boy"), dibujoPirata("girl")],
-    AVATARES.flatMap(a => [dibujoAvatar(a, "front"), dibujoAvatar(a, "side")]),
+    AVATARES.flatMap(a => ["front", "side", "mi", "tu", "alla"].map(v => dibujoAvatar(a, v))),
     ROBOTS.flatMap(r => Object.keys(POSES).map(pose => cuerpoRobot(r, pose))));
   await Promise.all(srcs.map(async s => listas.set(s, await cargar(s))));
 }
@@ -350,6 +354,7 @@ const POSES = {
   yo: [12, 164, ["cara"]],              // se señala a sí mismo (en We, los dos asistentes)
   tu: [-8, 160, ["izquierda"]],           // señala al avatar
   otros: [34, 214, ["derecha"]],         // señala a los que están detrás de él
+  quieto: [40, 164, ["abajo"]],          // escucha al avatar, con el brazo colgando
 };
 /** Asistente de cuerpo entero, de lado, en SVG (como imagen para el canvas). */
 function cuerpoRobot(robot, pose) {
@@ -364,6 +369,7 @@ function cuerpoRobot(robot, pose) {
     cara: tubo("M94 136 L46 174 L36 128") + mano(36, 118, -42),  // baja, dobla el codo hacia el avatar y sube hasta la cara
     izquierda: tubo("M92 140 L62 144 L36 140") + mano(30, 139, 180),
     derecha: tubo("M114 138 L142 146 L170 140") + mano(176, 139, 0),
+    abajo: tubo("M84 132 L80 192") + `<circle cx="80" cy="200" r="10.5" fill="#f4f7fa" stroke="${N}" stroke-width="3.5"/>`,
   };
   const adorno = robot.adorno === "bigote"
     ? `<path d="M84 66 C78 60 68 61 60 71 C68 69 76 72 84 70 C92 72 100 69 108 71 C100 61 90 60 84 66 Z" fill="#5a3a1e" stroke="${N}" stroke-width="1.5"/>`
@@ -386,8 +392,9 @@ function cuerpoRobot(robot, pose) {
  * en el mismo sitio; detrás del asistente, de quien hablan (He, She, It, They) o el otro asistente (We).
  * foco: de quién se habla; dice: de él sale el bocadillo grande; pregunta: le sale el "?" y el grande es del que
  * contesta (el avatar; en We, el otro asistente); separacion: con el de su izquierda (negativa, muy juntos:
- * They y We). varios: You con dos avatares. */
-function escena(sujeto, {varios = false, pregunta = false, figuras = null} = {}) {
+ * They y We). varios: You con dos avatares. habla: "avatar", el enfoque nuevo: el avatar dice la frase y señala
+ * (a sí mismo con I, al asistente con You). */
+function escena(sujeto, {varios = false, pregunta = false, figuras = null, habla = null} = {}) {
   const robot = ROBOTS.find(r => r.voz === voz.robot) || ROBOTS[0];
   const otro = ROBOTS.find(r => r !== robot);
   const yo = {src: dibujoAvatar(avatarActual(), "side"), alto: 1, foco: sujeto === "You"};
@@ -398,6 +405,11 @@ function escena(sujeto, {varios = false, pregunta = false, figuras = null} = {})
   };
   const asistente = (pose, foco = false) => deRobot(robot, pose, {foco, dice: !pregunta, pregunta});
   yo.dice = pregunta && sujeto !== "We";
+  if (habla === "avatar" && (sujeto === "I" || sujeto === "You")) {
+    const mi = sujeto === "I";
+    return [{src: dibujoAvatar(avatarActual(), mi ? "mi" : "tu"), alto: 1, foco: mi, dice: true},
+            deRobot(robot, "quieto", {foco: !mi})];
+  }
   if (sujeto === "I") return [yo, asistente("yo", true)];
   if (sujeto === "You") {
     const amigo = {src: dibujoAvatar(otroAvatar(), "side"), alto: 1, foco: true};
@@ -500,8 +512,8 @@ function pintarBocadilloGrande(ctx, x, y, w, h, px, py) {
 }
 
 /** La conversación, con la parte del cuerpo n veces en el bocadillo. */
-function componerPersona(sujeto, tarjeta, n, pregunta = false, figuras = null) {
-  return componerSujeto(sujeto, Array(n).fill(tarjeta.archivo), {pregunta, grande: false, figuras});
+function componerPersona(sujeto, tarjeta, n, {pregunta = false, figuras = null, habla = null} = {}) {
+  return componerSujeto(sujeto, Array(n).fill(tarjeta.archivo), {pregunta, grande: false, figuras, habla});
 }
 
 /** ✓ verde o ✗ roja en un círculo, centrado en (x, y): la esquina de la tarjetita. */
@@ -560,7 +572,7 @@ const ALTO_PERSONAS = 740;  // alto del lienzo de los ejercicios con personajes 
  * lo que dice: esos dibujos, en fila. grande: ocupan todo el bocadillo; si no, siempre el mismo
  * tamaño, haya los que haya. marca: ✓ / ✗ en el último dibujo. semana: además, 5 casillas de lunes a viernes
  * con ✓ / ✗. pregunta: el asistente solo lleva un "?" y los dibujos son la respuesta, en el bocadillo del que contesta. */
-function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana = null, varios = false, pregunta = false, figuras = null} = {}) {
+function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana = null, varios = false, pregunta = false, figuras = null, habla = null} = {}) {
   const W = 800, H = ALTO_PERSONAS, margen = 8, relleno = 32, hueco = 36;
   const lienzo = crear("canvas");
   lienzo.width = W;
@@ -582,7 +594,7 @@ function componerSujeto(sujeto, archivos, {grande = true, marca = null, semana =
   const bw = Math.max(dentro + 2 * relleno, 300), bh = Math.max(...piezas.map(p => p.h)) + 2 * relleno;
 
   // Todo junto, centrado a lo alto
-  const quienes = escena(sujeto, {varios, pregunta, figuras});
+  const quienes = escena(sujeto, {varios, pregunta, figuras, habla});
   const medidas = medirEscena(quienes, W - 2 * margen, H - 3 * margen - bh);
   const by = (H - bh - medidas.alto * (1 + medidas.aire)) / 2;
   const [px, py] = pintarEscena(ctx, quienes, medidas, W / 2, by + bh + medidas.alto * (1 + medidas.aire) - margen / 2);
@@ -999,7 +1011,7 @@ function arrastre(zona, movil, acciones) {
  * y clase extra para la tarjeta. */
 class VistaVocabulario {
   constructor({preparar = t => barajar(t.map(conVariante)), dibujo = dibujoTarjeta, texto = c => c.nombre,
-               proporcion = 0.72, clase = ""} = {}) {
+               proporcion = 0.72, clase = "", habla = null} = {}) {
     Object.assign(this, {preparar, dibujar: dibujo, textoDe: texto, proporcion});
     this.modo = "entrenamiento";
     this.mazo = [];
@@ -1021,7 +1033,8 @@ class VistaVocabulario {
       puedeSiguiente: () => this.mazo.length > 0, puedeAnterior: () => this.pos > 0});
 
     this.contador = crear("span", {class: "marcador"});
-    this.robot = new Robot(() => this.palabraVisible() ? this.textoDe(this.carta()) : null);
+    // con habla: "avatar", lo dice el niño: botón con su cara y su voz
+    this.robot = new (habla === "avatar" ? BotonAvatar : Robot)(() => this.palabraVisible() ? this.textoDe(this.carta()) : null);
     const controles = crear("div", {class: "fila-botones"},
       crear("button", {class: "boton solo-raton", onclick: () => this.mover(-1), "aria-label": "Anterior"}, "◀"),
       this.contador,
@@ -1469,14 +1482,14 @@ function nuevoNumero(tarjetas) {
  * {sujeto, verbo, tarjeta, n, objeto ("two eyes"), respuesta, pregunta (solo en How many?)} */
 function frasesCuerpo(tarjetas, apartado) {
   return tarjetas.filter(t => PARTES_CUERPO[t.nombre]).flatMap(t => apartado.sujetos
-    .filter(sujeto => tieneParte(sujeto, t.nombre) && !(apartado.pregunta && SUJETOS[sujeto].sinPregunta))
+    .filter(sujeto => tieneParte(sujeto, t.nombre, apartado.habla) && !(apartado.pregunta && datosSujeto(sujeto, apartado.habla).sinPregunta))
     .map(sujeto => {
-    const {verbo, personas, responde} = SUJETOS[sujeto];
+    const {verbo, personas, responde} = datosSujeto(sujeto, apartado.habla);
     const figuras = figurasDe(sujeto, {piratas: true, parte: t.nombre});
     const n = figuras ? cuantasTienen(t.nombre, figuras) : PARTES_CUERPO[t.nombre] * personas;
     // sujeto: el del dibujo; quien: el de la frase (en How many?, a "you" se contesta con "I")
     const quien = apartado.pregunta && responde || sujeto;
-    const frase = {sujeto, quien, verbo, tarjeta: t, n, figuras};
+    const frase = {sujeto, quien, verbo, tarjeta: t, n, figuras, habla: apartado.habla};
     if (apartado.pregunta) {
       // "How many eyes has he got?" "He has got two eyes" ("one nose", no "a nose")
       frase.pregunta = `How many ${plural(t.nombre)} ${verbo.split(" ")[0]} ${sujeto.toLowerCase()} got?`;
@@ -1497,7 +1510,7 @@ function nuevoCuerpo(tarjetas, estado, apartado) {
   if (!estado.frases || !estado.frases.length) estado.frases = barajar(frasesCuerpo(tarjetas, apartado));
   const actual = estado.frases.pop();
   const {sujeto, quien, verbo, tarjeta, n, figuras} = actual;
-  const dibujo = () => componerPersona(sujeto, tarjeta, n, Boolean(apartado.pregunta), figuras);
+  const dibujo = () => componerPersona(sujeto, tarjeta, n, {pregunta: Boolean(apartado.pregunta), figuras, habla: apartado.habla});
   const verbos = ["has got", "have got"];
   if (apartado.pregunta) {
     // Número (de one a four, ordenados) y la parte del cuerpo en singular o en plural
@@ -1508,9 +1521,9 @@ function nuevoCuerpo(tarjetas, estado, apartado) {
   }
   // La otra opción: la misma parte con otro número (an eye / two eyes: hay que contar) o una parte distinta,
   // pero con el mismo número que la buena (si no, el número delataría cuál es sin mirar la palabra)
-  const cuantasDe = nombre => figuras ? cuantasTienen(nombre, figuras) : PARTES_CUERPO[nombre] * SUJETOS[sujeto].personas;
+  const cuantasDe = nombre => figuras ? cuantasTienen(nombre, figuras) : PARTES_CUERPO[nombre] * datosSujeto(sujeto, apartado.habla).personas;
   const pirata = figuras && figuras.some(f => f.pirata);
-  const mismoNumero = tarjetas.filter(t => t !== tarjeta && tieneParte(sujeto, t.nombre) && cuantasDe(t.nombre) === n
+  const mismoNumero = tarjetas.filter(t => t !== tarjeta && tieneParte(sujeto, t.nombre, apartado.habla) && cuantasDe(t.nombre) === n
     && !(pirata && SIN_PIRATA.includes(t.nombre)));
   const otro = mismoNumero.length && Math.random() < 0.6 ? cuantas(azar(mismoNumero).nombre, n)
     : cuantas(tarjeta.nombre, n === 1 ? 2 : n === 4 || Math.random() < 0.5 ? n - 1 : n + 1);
@@ -1757,7 +1770,10 @@ class VistaFrasePrueba {
     this.corregida = false;
     this.robot.ponerAnimo(null);
     this.robot.el.classList.toggle("pregunta", Boolean(this.pregunta));
-    this.avatar.el.hidden = this.textoPregunta.hidden = !this.pregunta;
+    // Con pregunta, los dos botones; con habla: "avatar", solo el del niño, que dice la frase y comprueba
+    this.avatar.el.hidden = !this.pregunta && this.config.habla !== "avatar";
+    this.robot.el.hidden = !this.pregunta && this.config.habla === "avatar";
+    this.textoPregunta.hidden = !this.pregunta;
     this.textoPregunta.replaceChildren(...enPalabras(this.pregunta || ""));
     // Los pasos que no se eligen en este nivel ya vienen puestos
     this.elegido = this.correctas.map((c, i) => this.pasos.includes(i) ? null : c);
@@ -1842,7 +1858,7 @@ class VistaFrasePrueba {
     if (e.key !== "Enter") return false;
     // Intro: comprueba y, ya comprobada, pasa a la siguiente
     if (this.puedeSeguir) this.siguiente();
-    else if (!this.corregida) (this.pregunta ? this.avatar : this.robot).pulsar();
+    else if (!this.corregida) (this.robot.el.hidden || this.pregunta ? this.avatar : this.robot).pulsar();
     return true;
   }
 }
@@ -2006,11 +2022,11 @@ for (const {clave, demos, pasos} of APARTADOS_DEMOSTRATIVOS) {
 for (const apartado of APARTADOS_CUERPO) {
   vistas[apartado.clave + "Estudio"] = new VistaVocabulario({
     preparar: tarjetas => barajar([...tarjetas]).flatMap(t => frasesCuerpo([t], apartado)),
-    dibujo: f => componerPersona(f.sujeto, f.tarjeta, f.n, Boolean(f.pregunta), f.figuras),
-    texto: textoCuerpo,
+    dibujo: f => componerPersona(f.sujeto, f.tarjeta, f.n, {pregunta: Boolean(f.pregunta), figuras: f.figuras, habla: f.habla}),
+    texto: textoCuerpo, habla: apartado.habla,
     proporcion: 0.92, clase: "tarjeta-frase"});
   vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({
-    pasos: apartado.pasos, nuevo: (t, estado) => nuevoCuerpo(t, estado, apartado)});
+    pasos: apartado.pasos, nuevo: (t, estado) => nuevoCuerpo(t, estado, apartado), habla: apartado.habla});
 }
 // Cada apartado de To be: de cada sentimiento, sus frases seguidas (I, You, He, She, They)
 for (const apartado of APARTADOS_SER) {
