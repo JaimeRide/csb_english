@@ -1,11 +1,11 @@
 // Generado por actualizar_web.py: no editar a mano
-const CACHE = "ingles-8102be84db";
+const CACHE = "ingles-d94d7bd9d6";
 // archivo -> huella de su contenido; en la caché se guarda como "archivo?v=huella"
 const ARCHIVOS = {
  "./": "7ebcd95731",
  "index.html": "7ebcd95731",
  "styles.css": "1c276b73a0",
- "app.js": "44e4d20546",
+ "app.js": "3c54eae705",
  "manifest.webmanifest": "8ddce2bfdd",
  "img/app-192.png": "09df50f606",
  "img/app-512.png": "3031a6ffaa",
@@ -2818,6 +2818,16 @@ const ARCHIVOS = {
  "audio/alan/you_sometimes_watch_television.ogg": "b5f285b02a",
  "audio/alan/you_wake_up.ogg": "5157115538",
  "audio/alan/you_watch_television.ogg": "7f2b86ff94",
+ "audio/nino/he_has_got_a_chin.ogg": "3bb5d828bd",
+ "audio/nino/he_has_got_a_foot.ogg": "bfe4dd9efd",
+ "audio/nino/he_has_got_a_hand.ogg": "aad9e7870d",
+ "audio/nino/he_has_got_a_head.ogg": "8553ba6bdb",
+ "audio/nino/he_has_got_a_leg.ogg": "42e7440351",
+ "audio/nino/he_has_got_a_mouth.ogg": "ae8ea660a3",
+ "audio/nino/he_has_got_a_neck.ogg": "d227316e36",
+ "audio/nino/he_has_got_a_nose.ogg": "20a1dc73af",
+ "audio/nino/he_has_got_a_tongue.ogg": "d674ff9ef9",
+ "audio/nino/he_has_got_an_eye.ogg": "46bfc8be69",
  "audio/nino/he_has_got_one_chin.ogg": "b13a6e5088",
  "audio/nino/he_has_got_one_eye.ogg": "6edfbd412e",
  "audio/nino/he_has_got_one_foot.ogg": "9b5eff5eb3",
@@ -2856,6 +2866,8 @@ const ARCHIVOS = {
  "audio/nino/i_have_got_two_hands.ogg": "5a126a4c20",
  "audio/nino/i_have_got_two_knees.ogg": "929570739b",
  "audio/nino/i_have_got_two_legs.ogg": "a399fc4639",
+ "audio/nino/it_has_got_a_head.ogg": "b916ea971e",
+ "audio/nino/it_has_got_a_mouth.ogg": "aa7318dcb3",
  "audio/nino/it_has_got_one_head.ogg": "21d2f6550e",
  "audio/nino/it_has_got_one_mouth.ogg": "498585b25b",
  "audio/nino/it_has_got_two_arms.ogg": "2100395616",
@@ -2871,6 +2883,16 @@ const ARCHIVOS = {
  "audio/nino/no_she_doesn_t.ogg": "d08f1a61ec",
  "audio/nino/no_they_don_t.ogg": "c41c3e822d",
  "audio/nino/no_we_don_t.ogg": "41f6d1e146",
+ "audio/nino/she_has_got_a_chin.ogg": "0d639dd031",
+ "audio/nino/she_has_got_a_foot.ogg": "4383c70109",
+ "audio/nino/she_has_got_a_hand.ogg": "92ad856b81",
+ "audio/nino/she_has_got_a_head.ogg": "7621c1871e",
+ "audio/nino/she_has_got_a_leg.ogg": "cb1dc3b62c",
+ "audio/nino/she_has_got_a_mouth.ogg": "b3f8dd3e9e",
+ "audio/nino/she_has_got_a_neck.ogg": "561e5e8c57",
+ "audio/nino/she_has_got_a_nose.ogg": "b3609d7667",
+ "audio/nino/she_has_got_a_tongue.ogg": "5670c3e568",
+ "audio/nino/she_has_got_an_eye.ogg": "15c08e2eb6",
  "audio/nino/she_has_got_one_chin.ogg": "16a05435da",
  "audio/nino/she_has_got_one_eye.ogg": "bb2fba85f9",
  "audio/nino/she_has_got_one_foot.ogg": "203c7aa5b1",
@@ -2926,7 +2948,7 @@ const ARCHIVOS = {
  "audio/nino/you_have_got_two_hands.ogg": "77cf296b5d",
  "audio/nino/you_have_got_two_knees.ogg": "49f4a77550",
  "audio/nino/you_have_got_two_legs.ogg": "56ca3f11f4",
- "data.js": "88318c2085"
+ "data.js": "df195eb8bb"
 };
 const EN_PARALELO = 8;
 // Sin esto no se puede abrir la versión nueva; los audios se bajan después, en segundo plano

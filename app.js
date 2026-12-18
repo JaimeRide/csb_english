@@ -59,7 +59,8 @@ const SUJETOS = {
 };
 // Los piratas tienen un ojo (el parche), una mano (el garfio), una pierna y un pie (la pata de palo).
 // Con knee no salen: la pata de palo empieza en la rodilla y no se sabe cuántas tienen (igual que en actualizar_web.py)
-// Enfoque nuevo (de momento, solo en I / You): habla el avatar, que es I, y You es el asistente, al que señala.
+// Enfoque nuevo (de momento, en I / You y He / She / It): habla el avatar, que es I; You es el asistente, al que
+// señala, y He, She e It están detrás del avatar, que los señala sin dejar de mirar al asistente.
 // Se va pasando ejercicio a ejercicio (habla: "avatar" en el apartado)
 const SUJETOS_AVATAR = {I: {partes: null, sinPregunta: false}, You: {partes: PARTES_ROBOT}};
 const datosSujeto = (sujeto, habla) => ({...SUJETOS[sujeto], ...(habla === "avatar" && SUJETOS_AVATAR[sujeto])});
@@ -92,7 +93,7 @@ const tieneParte = (sujeto, nombre, habla = null) => Boolean(PARTES_CUERPO[nombr
 // (0 sujeto, 1 has got / have got, 2 parte del cuerpo; en How many?, 2 número y 3 parte del cuerpo)
 const APARTADOS_CUERPO = [
   {clave: "iYou", nombre: "I / You", sujetos: ["I", "You"], pasos: [0], habla: "avatar"},
-  {clave: "heShe", nombre: "He / She / It", sujetos: ["He", "She", "It"], pasos: [0]},
+  {clave: "heShe", nombre: "He / She / It", sujetos: ["He", "She", "It"], pasos: [0], habla: "avatar"},
   {clave: "hasHave", nombre: "Has got / have got", sujetos: TODOS_SUJETOS, pasos: [1]},
   {clave: "howMany", nombre: "How many?", sujetos: TODOS_SUJETOS, pasos: [2, 3], pregunta: true},
   {clave: "haveGot", nombre: "Have got", sujetos: TODOS_SUJETOS, pasos: [0, 1, 2]},
@@ -393,7 +394,7 @@ function cuerpoRobot(robot, pose) {
  * foco: de quién se habla; dice: de él sale el bocadillo grande; pregunta: le sale el "?" y el grande es del que
  * contesta (el avatar; en We, el otro asistente); separacion: con el de su izquierda (negativa, muy juntos:
  * They y We). varios: You con dos avatares. habla: "avatar", el enfoque nuevo: el avatar dice la frase y señala
- * (a sí mismo con I, al asistente con You). */
+ * (a sí mismo con I, al asistente con You; con los demás, mira al asistente y señala atrás, a los que tiene detrás). */
 function escena(sujeto, {varios = false, pregunta = false, figuras = null, habla = null} = {}) {
   const robot = ROBOTS.find(r => r.voz === voz.robot) || ROBOTS[0];
   const otro = ROBOTS.find(r => r !== robot);
@@ -420,7 +421,12 @@ function escena(sujeto, {varios = false, pregunta = false, figuras = null, habla
   }
   // los piratas, algo más altos: el sombrero cuenta en el alto y si no se quedaban más bajitos que los niños
   const dibujos = sujeto === "It" ? SUJETOS.It.dibujos : (figuras || figurasDe(sujeto)).map(srcFigura);
-  return [yo, asistente("otros"), ...dibujos.map((src, i) => ({src, alto: src.includes("pirate_") ? 1.1 : 1, foco: true, ...(i > 0 && {separacion: -0.05})}))];
+  const terceros = dibujos.map((src, i) => ({src, alto: src.includes("pirate_") ? 1.1 : 1, foco: true, ...(i > 0 && {separacion: -0.05})}));
+  if (habla === "avatar") {
+    return [...terceros, {src: dibujoAvatar(avatarActual(), "alla"), alto: 1, dice: true, separacion: 0.06},
+            deRobot(robot, "quieto")];
+  }
+  return [yo, asistente("otros"), ...terceros];
 }
 
 const AZUL_PREGUNTA = "#d3e9fb";  // lo que pregunta el asistente: su bocadillo y su frase (.pregunta en styles.css)

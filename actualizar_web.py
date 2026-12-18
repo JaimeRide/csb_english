@@ -340,6 +340,13 @@ def main():
         dice_nino.add(f"I have got {objeto}")
         if nombre in PARTES_ROBOT:
             dice_nino.add(f"You have got {objeto}")
+        # He / She / It: también lo dice el avatar (He y She pueden ser piratas)
+        for sujeto in ("He", "She", "It"):
+            if sujeto == "It" and nombre not in PARTES_ROBOT:
+                continue
+            for k in cuantas_pueden(sujeto, 1, nombre):
+                dice_nino.add(f"{sujeto} has got " + (("an " if nombre[0] in "aeiou" else "a ") + nombre if k == 1
+                                                      else f"{NUMEROS[k - 1]} {plural(nombre)}"))
     audios[VOZ_NINO] = generar_audios(sorted(dice_nino), VOZ_NINO)
 
     # La versión cambia cuando cambia cualquier archivo, para que el móvil se actualice
