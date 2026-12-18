@@ -333,19 +333,17 @@ def main():
     audios = {v: generar_audios(textos, v) for v in VOCES}
     # "Does he play football? Yes, he does": el avatar dice lo de detrás de la pregunta
     dice_nino = {t.split("? ")[1] for t in textos if "? " in t}
-    # I / You, con el enfoque nuevo: lo dice el avatar; I es él (todas las partes) y You, el asistente (las del robot)
-    for nombre in sorted({t["nombre"] for t in tarjetas if t["tipo"] == "body"} & set(PARTES_CUERPO)):
-        n = PARTES_CUERPO[nombre]
-        objeto = ("an " if nombre[0] in "aeiou" else "a ") + nombre if n == 1 else f"{NUMEROS[n - 1]} {plural(nombre)}"
-        dice_nino.add(f"I have got {objeto}")
-        if nombre in PARTES_ROBOT:
-            dice_nino.add(f"You have got {objeto}")
-        # He / She / It: también lo dice el avatar (He y She pueden ser piratas)
-        for sujeto in ("He", "She", "It"):
-            if sujeto == "It" and nombre not in PARTES_ROBOT:
+    # Con el enfoque nuevo, las frases del cuerpo las dice el avatar: I es él (todas las partes), You el asistente
+    # e It el otro asistente (las del robot); He, She y They pueden ser piratas
+    partes = sorted({t["nombre"] for t in tarjetas if t["tipo"] == "body"} & set(PARTES_CUERPO))
+    for sujeto, verbo, personas, solo_robot in (("I", "have got", 1, False), ("You", "have got", 1, True),
+                                                ("He", "has got", 1, False), ("She", "has got", 1, False),
+                                                ("It", "has got", 1, True), ("They", "have got", 2, False)):
+        for nombre in partes:
+            if solo_robot and nombre not in PARTES_ROBOT:
                 continue
-            for k in cuantas_pueden(sujeto, 1, nombre):
-                dice_nino.add(f"{sujeto} has got " + (("an " if nombre[0] in "aeiou" else "a ") + nombre if k == 1
+            for k in cuantas_pueden(sujeto, personas, nombre):
+                dice_nino.add(f"{sujeto} {verbo} " + (("an " if nombre[0] in "aeiou" else "a ") + nombre if k == 1
                                                       else f"{NUMEROS[k - 1]} {plural(nombre)}"))
     audios[VOZ_NINO] = generar_audios(sorted(dice_nino), VOZ_NINO)
 
