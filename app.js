@@ -59,7 +59,7 @@ const SUJETOS = {
 };
 // Los piratas tienen un ojo (el parche), una mano (el garfio), una pierna y un pie (la pata de palo).
 // Con knee no salen: la pata de palo empieza en la rodilla y no se sabe cuántas tienen (igual que en actualizar_web.py)
-// Enfoque nuevo (de momento, en I / You, He / She / It y Has got / have got): habla el avatar, que es I; You es el asistente, al que
+// Enfoque nuevo (de momento, en los apartados del cuerpo de la Unit 2): habla el avatar, que es I; You es el asistente, al que
 // señala, y He, She e It están detrás del avatar, que los señala sin dejar de mirar al asistente.
 // Se va pasando ejercicio a ejercicio (habla: "avatar" en el apartado)
 const SUJETOS_AVATAR = {I: {partes: null, sinPregunta: false}, You: {partes: PARTES_ROBOT}};
@@ -95,8 +95,9 @@ const APARTADOS_CUERPO = [
   {clave: "iYou", nombre: "I / You", sujetos: ["I", "You"], pasos: [0], habla: "avatar"},
   {clave: "heShe", nombre: "He / She / It", sujetos: ["He", "She", "It"], pasos: [0], habla: "avatar"},
   {clave: "hasHave", nombre: "Has got / have got", sujetos: TODOS_SUJETOS, pasos: [1], habla: "avatar"},
-  {clave: "howMany", nombre: "How many?", sujetos: TODOS_SUJETOS, pasos: [2, 3], pregunta: true},
-  {clave: "haveGot", nombre: "Have got", sujetos: TODOS_SUJETOS, pasos: [0, 1, 2]},
+  // En How many? pregunta el asistente: su "you" es el avatar, que contesta "I…" señalándose
+  {clave: "howMany", nombre: "How many?", sujetos: TODOS_SUJETOS, pasos: [2, 3], pregunta: true, habla: "avatar"},
+  {clave: "haveGot", nombre: "Have got", sujetos: TODOS_SUJETOS, pasos: [0, 1, 2], habla: "avatar"},
 ];
 
 const TARJETAS = window.DATOS.tarjetas;
@@ -433,9 +434,9 @@ function escena(sujeto, {varios = false, pregunta = false, figuras = null, habla
   const asistente = (pose, foco = false) => deRobot(robot, pose, {foco, dice: !pregunta, pregunta});
   yo.dice = pregunta && sujeto !== "We";
   if (habla === "avatar" && (sujeto === "I" || sujeto === "You")) {
-    const mi = sujeto === "I";
+    const mi = sujeto === "I" || pregunta;  // en una pregunta, "you" es el avatar, que contesta "I…"
     return [{src: dibujoAvatar(avatarActual(), mi ? "mi" : "tu"), alto: 1, foco: mi, dice: true},
-            deRobot(robot, "quieto", {foco: !mi})];
+            deRobot(robot, "quieto", {foco: !mi, pregunta})];
   }
   if (sujeto === "I") return [yo, asistente("yo", true)];
   if (sujeto === "You") {
@@ -452,7 +453,7 @@ function escena(sujeto, {varios = false, pregunta = false, figuras = null, habla
   const terceros = dibujos.map((src, i) => ({src, alto: src.includes("pirate_") ? 1.1 : 1, foco: true, ...(i > 0 && {separacion: -0.05})}));
   if (habla === "avatar") {
     return [...terceros, {src: dibujoAvatar(avatarActual(), "alla"), alto: 1, dice: true, separacion: 0.06},
-            deRobot(robot, "quieto")];
+            deRobot(robot, "quieto", {pregunta})];
   }
   return [yo, asistente("otros"), ...terceros];
 }
@@ -1515,10 +1516,11 @@ function nuevoNumero(tarjetas) {
 /** Frases de un apartado de la Unit 2: de cada parte del cuerpo, una por sujeto.
  * {sujeto, verbo, tarjeta, n, objeto ("two eyes"), respuesta, pregunta (solo en How many?)} */
 function frasesCuerpo(tarjetas, apartado) {
+  const habla = apartado.pregunta ? null : apartado.habla;  // en las preguntas, You sigue siendo el avatar
   return tarjetas.filter(t => PARTES_CUERPO[t.nombre]).flatMap(t => apartado.sujetos
-    .filter(sujeto => tieneParte(sujeto, t.nombre, apartado.habla) && !(apartado.pregunta && datosSujeto(sujeto, apartado.habla).sinPregunta))
+    .filter(sujeto => tieneParte(sujeto, t.nombre, habla) && !(apartado.pregunta && datosSujeto(sujeto, habla).sinPregunta))
     .map(sujeto => {
-    const {verbo, personas, responde} = datosSujeto(sujeto, apartado.habla);
+    const {verbo, personas, responde} = datosSujeto(sujeto, habla);
     const figuras = figurasDe(sujeto, {piratas: true, parte: t.nombre});
     const n = figuras ? cuantasTienen(t.nombre, figuras) : PARTES_CUERPO[t.nombre] * personas;
     // sujeto: el del dibujo; quien: el de la frase (en How many?, a "you" se contesta con "I")
