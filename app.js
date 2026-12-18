@@ -2303,7 +2303,8 @@ function etapasDe(unidad) {
     ...unidad.grammar.map(([vista, tipos, nombre]) => {
       const config = vistas[vista + "Prueba"].config;
       return {clave: vista, nombre, tarjetas: tarjetasDe(vista, tipos),
-              config: {nuevo: config.nuevo, pasos: config.pasos || [0, 1]}};  // Numbers: frase completa
+              // Numbers: frase completa. habla: si lo dice el avatar (su botón y su voz), igual que fuera del mapa
+              config: {nuevo: config.nuevo, pasos: config.pasos || [0, 1], habla: config.habla}};
     }),
   ];
 }
