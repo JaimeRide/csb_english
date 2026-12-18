@@ -71,8 +71,12 @@ const TODOS_SUJETOS = ["I", "You", "He", "She", "It", "They"];
 // (la del niño o la de la niña de cada tarjeta de Feelings; They, las dos): con You, la del avatar; con I,
 // la del asistente (niña el del lazo, niño el del bigote). Sin It: el robot no tiene caras
 const SER = {I: "am", You: "are", He: "is", She: "is", They: "are"};
-const carasDe = sujeto => ({I: [voz.robot === "alan" ? "boy" : "girl"], You: [generoAvatar()], He: ["boy"], She: ["girl"]}[sujeto]
-                           || ["girl", "boy"]);
+// Con el enfoque nuevo (habla: "avatar") es al revés: I, la del avatar; You, la del asistente.
+const carasDe = (sujeto, habla = null) => {
+  const [yo, tu] = habla === "avatar" ? [generoAvatar(), voz.robot === "alan" ? "boy" : "girl"]
+    : [voz.robot === "alan" ? "boy" : "girl", generoAvatar()];
+  return {I: [yo], You: [tu], He: ["boy"], She: ["girl"]}[sujeto] || ["girl", "boy"];
+};
 // Negativas (Unit 2). Has got / hasn't got con los objetos de clase (con ✓ o ✗) y, con el robot,
 // las partes del cuerpo que no tiene. Is / isn't con las caras de Feelings
 const NO_TENER = {I: "haven't got", You: "haven't got", He: "hasn't got", She: "hasn't got",
@@ -1576,7 +1580,8 @@ function frasesSer(tarjetas) {
   return tarjetas.flatMap(t => Object.keys(SER).map(sujeto =>
     ({sujeto, verbo: SER[sujeto], tarjeta: t, respuesta: `${sujeto} ${SER[sujeto]} ${t.nombre}`})));
 }
-const dibujoSer = f => componerSujeto(f.sujeto, carasDe(f.sujeto).map(q => cara(f.tarjeta, q)));
+// Feelings y las negativas, con el enfoque nuevo: habla el avatar
+const dibujoSer = f => componerSujeto(f.sujeto, carasDe(f.sujeto, "avatar").map(q => cara(f.tarjeta, q)), {habla: "avatar"});
 
 /** Ejercicio nuevo de To be: {opciones, correctas, lienzo}. estado guarda las frases pendientes. */
 function nuevoSer(tarjetas, estado) {
@@ -1606,7 +1611,7 @@ function frasesTener(tarjetas) {
   });
 }
 const dibujoTener = f => componerSujeto(f.sujeto, [f.tarjeta.archivo],
-  {marca: f.tiene ? "si" : "no"});
+  {marca: f.tiene ? "si" : "no", habla: "avatar"});
 
 /** Ejercicio nuevo de Has got / hasn't got. estado guarda las frases pendientes. */
 function nuevoTener(tarjetas, estado) {
@@ -2070,15 +2075,15 @@ for (const apartado of APARTADOS_SER) {
     preparar: tarjetas => barajar([...tarjetas]).flatMap(t => frasesSer([t])),
     dibujo: dibujoSer,
     texto: f => f.respuesta,
-    proporcion: 0.92, clase: "tarjeta-frase"});
-  vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({pasos: apartado.pasos, nuevo: nuevoSer});
+    proporcion: 0.92, clase: "tarjeta-frase", habla: "avatar"});
+  vistas[apartado.clave + "Prueba"] = new VistaFrasePrueba({pasos: apartado.pasos, nuevo: nuevoSer, habla: "avatar"});
 }
 vistas.tenerEstudio = new VistaVocabulario({preparar: tenerParaEstudiar, dibujo: dibujoTener,
-  texto: f => f.respuesta, proporcion: 0.92, clase: "tarjeta-frase"});
-vistas.tenerPrueba = new VistaFrasePrueba({pasos: [1], nuevo: nuevoTener});
+  texto: f => f.respuesta, proporcion: 0.92, clase: "tarjeta-frase", habla: "avatar"});
+vistas.tenerPrueba = new VistaFrasePrueba({pasos: [1], nuevo: nuevoTener, habla: "avatar"});
 vistas.serNoEstudio = new VistaVocabulario({preparar: serNoParaEstudiar, dibujo: dibujoSer,
-  texto: f => f.respuesta, proporcion: 0.92, clase: "tarjeta-frase"});
-vistas.serNoPrueba = new VistaFrasePrueba({pasos: [1], nuevo: nuevoSerNo});
+  texto: f => f.respuesta, proporcion: 0.92, clase: "tarjeta-frase", habla: "avatar"});
+vistas.serNoPrueba = new VistaFrasePrueba({pasos: [1], nuevo: nuevoSerNo, habla: "avatar"});
 // Cada apartado de la Unit 3: estudiar sus frases (barajadas) y la prueba
 for (const apartado of APARTADOS_RUTINA) {
   vistas[apartado.clave + "Estudio"] = new VistaVocabulario({

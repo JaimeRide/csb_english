@@ -70,6 +70,8 @@ def cuantas_pueden(sujeto, personas, nombre):
     return una if personas == 1 else {a + b for a in una for b in una}
 
 
+# Frases que, con el enfoque nuevo, dice el avatar (además de las del cuerpo): las rellena textos_a_decir
+DICE_NINO = set()
 EXTENSIONES = {".png", ".jpg", ".jpeg", ".webp"}
 
 # El robot se dibuja con la misma función que la versión de escritorio
@@ -181,6 +183,7 @@ def textos_a_decir(tarjetas):
         if t["tipo"] == "feeling":
             for sujeto, verbo, negativo in (("I", "am", "am not"), ("You", "are", "aren't"), ("He", "is", "isn't"),
                                             ("She", "is", "isn't"), ("They", "are", "aren't")):
+                DICE_NINO.update({f"{sujeto} {verbo} {t['nombre']}", f"{sujeto} {negativo} {t['nombre']}"})
                 textos.add(f"{sujeto} {verbo} {t['nombre']}")
                 textos.add(f"{sujeto} {negativo} {t['nombre']}")
         # Has got / hasn't got: objetos de clase con cada sujeto (igual que frasesTener en app.js)
@@ -188,9 +191,11 @@ def textos_a_decir(tarjetas):
             objeto = ("an " if t["nombre"][0] in "aeiou" else "a ") + t["nombre"]
             for sujeto, verbo, _, _ in SUJETOS:
                 negativo = "hasn't got" if verbo == "has got" else "haven't got"
+                DICE_NINO.update({f"{sujeto} {verbo} {objeto}", f"{sujeto} {negativo} {objeto}"})
                 textos.add(f"{sujeto} {verbo} {objeto}")
                 textos.add(f"{sujeto} {negativo} {objeto}")
         if t["tipo"] == "body" and t["nombre"] in PARTES_CUERPO and t["nombre"] not in PARTES_ROBOT:
+            DICE_NINO.add(f"It hasn't got a {t['nombre']}")
             textos.add(f"It hasn't got a {t['nombre']}")
         if t["tipo"] == "routine":
             textos |= frases_rutina(t["nombre"], [d["nombre"] for d in tarjetas if d["tipo"] == "day"])
@@ -345,7 +350,7 @@ def main():
             for k in cuantas_pueden(sujeto, personas, nombre):
                 dice_nino.add(f"{sujeto} {verbo} " + (("an " if nombre[0] in "aeiou" else "a ") + nombre if k == 1
                                                       else f"{NUMEROS[k - 1]} {plural(nombre)}"))
-    audios[VOZ_NINO] = generar_audios(sorted(dice_nino), VOZ_NINO)
+    audios[VOZ_NINO] = generar_audios(sorted(dice_nino | DICE_NINO), VOZ_NINO)
 
     # La versión cambia cuando cambia cualquier archivo, para que el móvil se actualice
     estaticos = ["index.html", "styles.css", "app.js", "manifest.webmanifest"]
