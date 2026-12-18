@@ -797,3 +797,31 @@ button {
 .robot.con-avatar { justify-content: center; }
 .cara-avatar { height: 100%; aspect-ratio: 1; background: no-repeat 50% 1% / 92% auto; }
 .robot:disabled .cara-avatar { opacity: 0.35; }
+
+/* Rueda de espera: al abrir la app, mientras carga los dibujos, y en un botón de voz, mientras se baja su audio
+   (aparece con un pequeño retraso, para que no parpadee cuando el audio ya está guardado) */
+@keyframes girar-rueda { to { transform: rotate(360deg); } }
+@keyframes aparecer-rueda { to { opacity: 1; } }
+.rueda, .robot.cargando::after {
+  border: 5px solid rgba(0, 0, 0, 0.12);
+  border-top-color: #4a90d9;
+  border-radius: 50%;
+  animation: girar-rueda 0.8s linear infinite, aparecer-rueda 0.2s 0.25s forwards;
+  opacity: 0;
+}
+.cargando-app { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 60vh; }
+.cargando-app .rueda { width: 56px; height: 56px; }
+.robot { position: relative; }
+.robot.cargando::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 36px;
+  height: 36px;
+  background: white;
+  border-width: 5px;
+  border-color: #c9d6e3;
+  border-top-color: #2f7fd1;
+  box-sizing: border-box;
+}

@@ -707,13 +707,14 @@ function callar() {
 /** Dice el texto en inglés. alTerminar(cortado) se llama al acabar o si se corta;
  * alPalabra(i), al empezar cada palabra. Con solo, dice nada más que las primeras palabras
  * (la pregunta: está grabada junto con su respuesta, con una pausa en medio). Con deNino, lo dice el avatar.
- * Una pregunta con su respuesta se dice a dos voces: pregunta el asistente y contesta el avatar. */
-function hablar(texto, alTerminar, alPalabra = () => {}, {solo = 0, deNino = false} = {}) {
+ * Una pregunta con su respuesta se dice a dos voces: pregunta el asistente y contesta el avatar.
+ * alEmpezar(), cuando empieza a sonar de verdad (si el audio no estaba descargado, tarda un poco). */
+function hablar(texto, alTerminar, alPalabra = () => {}, {solo = 0, deNino = false, alEmpezar = () => {}} = {}) {
   const [, pregunta, respuesta] = texto.match(/^(.+\?) (.+)$/) || [];
   if (pregunta && !solo) {
     const n = pregunta.split(" ").length;
     return hablar(texto, cortado => cortado ? alTerminar(true)
-      : hablar(respuesta, alTerminar, i => alPalabra(i < 0 ? i : i + n), {deNino: true}), alPalabra, {solo: n});
+      : hablar(respuesta, alTerminar, i => alPalabra(i < 0 ? i : i + n), {deNino: true}), alPalabra, {solo: n, alEmpezar});
   }
   callar();
   const turno = voz.turno;
@@ -727,7 +728,7 @@ function hablar(texto, alTerminar, alPalabra = () => {}, {solo = 0, deNino = fal
   const clave = claveAudio(texto);
   const quien = deNino && AUDIOS[VOZ_NINO]?.has(clave) ? VOZ_NINO : voz.robot;
   const inicios = AUDIOS[quien] && AUDIOS[quien].get(clave);
-  const dispositivo = () => hablarDispositivo(solo ? texto.split(" ").slice(0, solo).join(" ") : texto, turno, terminar, alPalabra);
+  const dispositivo = () => hablarDispositivo(solo ? texto.split(" ").slice(0, solo).join(" ") : texto, turno, terminar, alPalabra, alEmpezar);
   if (!inicios || (solo && !inicios[solo])) return dispositivo();
 
   const url = `audio/${quien}/${clave}.ogg`;
@@ -735,6 +736,7 @@ function hablar(texto, alTerminar, alPalabra = () => {}, {solo = 0, deNino = fal
   voz.audio = audio;
   const planB = () => { if (turno === voz.turno && voz.audio === audio) dispositivo(); };
   audio.onended = terminar;
+  audio.onplaying = () => alEmpezar();
   audio.onerror = planB;
   const sonar = src => {
     if (voz.audio !== audio) return;  // ya se ha cortado
@@ -794,8 +796,9 @@ function recortar(url, fin) {
 }
 
 /** Voz del dispositivo, con la frase entera de una vez (por palabras queda muy cortado). */
-function hablarDispositivo(texto, turno, terminar, alPalabra) {
+function hablarDispositivo(texto, turno, terminar, alPalabra, alEmpezar = () => {}) {
   voz.audio = null;
+  alEmpezar();
   if (!("speechSynthesis" in window)) return setTimeout(terminar, 300);
   const frase = new SpeechSynthesisUtterance(texto.toLowerCase());
   frase.lang = voz.elegida ? voz.elegida.lang : "en-GB";
@@ -932,7 +935,14 @@ class Robot {
     const turno = ++this.turno;
     clearInterval(this.reloj);
     this.hablando = true;
-    this.reloj = setInterval(() => { this.boca = !this.boca; this.pintar(); }, 180);
+    // Hasta que suena, una rueda (el audio puede estar bajándose); entonces mueve la boca
+    this.el.classList.add("cargando");
+    const alEmpezar = () => {
+      if (turno !== this.turno || !this.hablando) return;
+      this.el.classList.remove("cargando");
+      clearInterval(this.reloj);
+      this.reloj = setInterval(() => { this.boca = !this.boca; this.pintar(); }, 180);
+    };
     this.pintar();
     if (this.alCambiar) this.alCambiar();
     const alPalabra = i => { if (this.alPalabra) this.alPalabra(i); };
@@ -940,12 +950,13 @@ class Robot {
       alPalabra(-1);
       if (turno !== this.turno) return;  // se volvió a pulsar: sigue la nueva
       clearInterval(this.reloj);
+      this.el.classList.remove("cargando");
       this.hablando = false;
       this.boca = false;
       this.pintar();
       if (this.alCambiar) this.alCambiar();
       if (this.alTerminar) this.alTerminar(cortado);
-    }, alPalabra, {solo, deNino: this.deNino});
+    }, alPalabra, {solo, deNino: this.deNino, alEmpezar});
   }
 }
 
@@ -2782,6 +2793,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 precargar().then(() => {
+  document.querySelector(".cargando-app")?.remove();
   construirMenu();
   // Primero se elige robot (y la primera vez, antes, el avatar); después, como no hay nada elegido, el menú
   const robot = () => mostrarSelector(() => abrirMenu(true));
