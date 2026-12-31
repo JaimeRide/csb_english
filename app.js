@@ -1511,7 +1511,7 @@ function nuevoDemostrativo(tarjetas, estado, demos) {
   }
   return {
     // Demostrativos agrupados por cerca (This/These) y lejos (That/Those)
-    opciones: [demos.map(capitalizar), ["is", "are"], barajar([actual.objeto, otro])],
+    opciones: [demos.map(capitalizar), barajar(["is", "are"]), barajar([actual.objeto, otro])],
     correctas: [actual.demo, actual.verbo, actual.objeto],
     lienzo: componerDemostrativo(actual.demo.toLowerCase(), tarjeta),
   };
@@ -1531,6 +1531,9 @@ function nuevoNumero(tarjetas) {
     lienzo: componerNumero(n, tarjeta),
   };
 }
+
+// Las formas del verbo (has got / have got, do / does / don't / doesn't...) y los adverbios salen cada vez en otro
+// orden: si no, el niño se aprendía dónde está cada una en vez de leerla. Sujetos y números siguen en su orden.
 
 /* ---------- Grammar > Unit 2 (partes del cuerpo) ---------- */
 
@@ -1572,7 +1575,7 @@ function nuevoCuerpo(tarjetas, estado, apartado) {
   if (apartado.pregunta) {
     // Número (de one a four, ordenados) y la parte del cuerpo en singular o en plural
     return {
-      opciones: [[quien], verbos, NUMEROS.slice(0, 4), [tarjeta.nombre, plural(tarjeta.nombre)]],
+      opciones: [[quien], barajar([...verbos]), NUMEROS.slice(0, 4), [tarjeta.nombre, plural(tarjeta.nombre)]],
       correctas: [quien, verbo, NUMEROS[n - 1], n === 1 ? tarjeta.nombre : plural(tarjeta.nombre)],
       pregunta: actual.pregunta, dibujo};
   }
@@ -1585,7 +1588,7 @@ function nuevoCuerpo(tarjetas, estado, apartado) {
   const otro = mismoNumero.length && Math.random() < 0.6 ? cuantas(azar(mismoNumero).nombre, n)
     : cuantas(tarjeta.nombre, n === 1 ? 2 : n === 4 || Math.random() < 0.5 ? n - 1 : n + 1);
   return {
-    opciones: [apartado.sujetos, verbos, barajar([actual.objeto, otro])],
+    opciones: [apartado.sujetos, barajar([...verbos]), barajar([actual.objeto, otro])],
     correctas: [sujeto, verbo, actual.objeto],
     dibujo};
 }
@@ -1606,7 +1609,7 @@ function nuevoSer(tarjetas, estado) {
   const actual = estado.frases.pop();
   const otro = azar(tarjetas.filter(t => t !== actual.tarjeta)).nombre;
   return {
-    opciones: [Object.keys(SER), ["am", "is", "are"], barajar([actual.tarjeta.nombre, otro])],
+    opciones: [Object.keys(SER), barajar(["am", "is", "are"]), barajar([actual.tarjeta.nombre, otro])],
     correctas: [actual.sujeto, actual.verbo, actual.tarjeta.nombre],
     dibujo: () => dibujoSer(actual)};
 }
@@ -1635,7 +1638,7 @@ function nuevoTener(tarjetas, estado) {
   if (!estado.frases || !estado.frases.length) estado.frases = barajar(frasesTener(tarjetas));
   const f = estado.frases.pop();
   return {
-    opciones: [[f.sujeto], [SUJETOS[f.sujeto].verbo, NO_TENER[f.sujeto]], [f.objeto]],
+    opciones: [[f.sujeto], barajar([SUJETOS[f.sujeto].verbo, NO_TENER[f.sujeto]]), [f.objeto]],
     correctas: [f.sujeto, f.verbo, f.objeto],
     dibujo: () => dibujoTener(f)};
 }
@@ -1660,7 +1663,7 @@ function nuevoSerNo(tarjetas) {
   const sujeto = azar(Object.keys(SER));
   const f = fraseSerNo(azar(tarjetas), sujeto, Math.random() < 0.5, tarjetas);
   return {
-    opciones: [[sujeto], [SER[sujeto], NO_SER[sujeto]], [f.adjetivo]],
+    opciones: [[sujeto], barajar([SER[sujeto], NO_SER[sujeto]]), [f.adjetivo]],
     correctas: [f.sujeto, f.verbo, f.adjetivo],
     dibujo: () => dibujoSer(f)};
 }
@@ -1698,7 +1701,7 @@ const APARTADOS_RUTINA = [
    frases: tarjetas => rutinasDe(tarjetas).flatMap(t => SUJETOS_RUTINA.map(s => {
      const b = baseRutina(s, t);
      const correctas = [s, formaVerbo(s, b.v), b.resto];
-     return {texto: correctas.join(" "), correctas, opciones: [[s], [b.v, conS(b.v)], [b.resto]],
+     return {texto: correctas.join(" "), correctas, opciones: [[s], barajar([b.v, conS(b.v)]), [b.resto]],
              dibujo: () => componerSujeto(s, [b.archivo], {varios: b.varios, habla: "avatar"})};
    }))},
   {clave: "dontDoesnt", nombre: "Don't / doesn't", tipos: ["routine"], pasos: [1],
@@ -1708,7 +1711,7 @@ const APARTADOS_RUTINA = [
      const verbo = si ? formaVerbo(s, b.v) : `${TERCERA.has(s) ? "doesn't" : "don't"} ${b.v}`;
      const correctas = [s, verbo, b.resto];
      return {texto: correctas.join(" "), correctas,
-             opciones: [[s], [b.v, conS(b.v), `don't ${b.v}`, `doesn't ${b.v}`], [b.resto]],
+             opciones: [[s], barajar([b.v, conS(b.v), `don't ${b.v}`, `doesn't ${b.v}`]), [b.resto]],
              dibujo: () => componerSujeto(s, [b.archivo], {marca: si ? "si" : "no", varios: b.varios, habla: "avatar"})};
    })))},
   {clave: "doDoes", nombre: "Do / does?", tipos: ["routine"], pasos: [0, 2],
@@ -1722,7 +1725,7 @@ const APARTADOS_RUTINA = [
        const aux = tercera ? (si ? "does" : "doesn't") : (si ? "do" : "don't");
        const correctas = [si ? "Yes," : "No,", quien, aux];
        return {pregunta, texto: `${pregunta} ${correctas.join(" ")}`, correctas,
-               opciones: [["Yes,", "No,"], [quien], ["do", "does", "don't", "doesn't"]],
+               opciones: [["Yes,", "No,"], [quien], barajar(["do", "does", "don't", "doesn't"])],
                dibujo: () => componerSujeto(s, [b.archivo], {marca: si ? "si" : "no", varios: b.varios, pregunta: true, habla: "avatar"})};
      })))},
   {clave: "onDays", nombre: "On Mondays", tipos: ["routine", "day"], pasos: [0, 2],
@@ -1733,8 +1736,9 @@ const APARTADOS_RUTINA = [
        const b = baseRutina(s, t);
        const correctas = [`On ${d.nombre}s`, s, formaVerbo(s, b.v), b.resto];
        const otros = barajar(dias.filter(o => o !== d)).slice(0, 2);
-       const opcionesDia = [d, ...otros].sort((x, y) => dias.indexOf(x) - dias.indexOf(y)).map(o => `On ${o.nombre}s`);
-       return {texto: correctas.join(" "), correctas, opciones: [opcionesDia, [s], [b.v, conS(b.v)], [b.resto]],
+       // desordenados: en orden, con el calendario numerado, la posición delataba el día
+       const opcionesDia = barajar([d, ...otros]).map(o => `On ${o.nombre}s`);
+       return {texto: correctas.join(" "), correctas, opciones: [opcionesDia, [s], barajar([b.v, conS(b.v)]), [b.resto]],
                dibujo: () => componerSujeto(s, [d.archivo, b.archivo], {varios: b.varios, habla: "avatar"})};
      })));
    }},
@@ -1745,7 +1749,7 @@ const APARTADOS_RUTINA = [
      const algunos = barajar([true, true, false, false, Math.random() < 0.5]);
      const semana = adv === "always" ? Array(5).fill(true) : adv === "never" ? Array(5).fill(false) : algunos;
      const correctas = [s, adv, formaVerbo(s, b.v), b.resto];
-     return {texto: correctas.join(" "), correctas, opciones: [[s], ADVERBIOS, [b.v, conS(b.v)], [b.resto]],
+     return {texto: correctas.join(" "), correctas, opciones: [[s], barajar([...ADVERBIOS]), barajar([b.v, conS(b.v)]), [b.resto]],
              dibujo: () => componerSujeto(s, [b.archivo], {semana, varios: b.varios, habla: "avatar"})};
    })))},
 ];

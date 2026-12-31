@@ -1,11 +1,11 @@
 // Generado por actualizar_web.py: no editar a mano
-const CACHE = "ingles-3de72fd0f2";
+const CACHE = "ingles-4cf160aad4";
 // archivo -> huella de su contenido; en la caché se guarda como "archivo?v=huella"
 const ARCHIVOS = {
  "./": "7c318753b6",
  "index.html": "7c318753b6",
  "styles.css": "b7d132ea7c",
- "app.js": "1a58867ba5",
+ "app.js": "1d138815c9",
  "manifest.webmanifest": "8ddce2bfdd",
  "img/app-192.png": "09df50f606",
  "img/app-512.png": "3031a6ffaa",
@@ -48,13 +48,13 @@ const ARCHIVOS = {
  "img/classroom/color_red.png": "d6af8f356f",
  "img/classroom/color_white.png": "078661f84b",
  "img/classroom/color_yellow.png": "d031d6c429",
- "img/days/day_Friday.png": "cd8fd35f92",
- "img/days/day_Monday.png": "eed566d224",
- "img/days/day_Saturday.png": "de4852457d",
- "img/days/day_Sunday.png": "1b501bc500",
- "img/days/day_Thursday.png": "22c9046435",
- "img/days/day_Tuesday.png": "6a22323d80",
- "img/days/day_Wednesday.png": "692a17cf4d",
+ "img/days/day_Friday.png": "e828298375",
+ "img/days/day_Monday.png": "9791fe90d8",
+ "img/days/day_Saturday.png": "905830ca2f",
+ "img/days/day_Sunday.png": "e34e8b44b1",
+ "img/days/day_Thursday.png": "da4b3773d4",
+ "img/days/day_Tuesday.png": "6f057dc53d",
+ "img/days/day_Wednesday.png": "022af923f9",
  "img/feelings/feeling_angry.boy.png": "2dd8550d62",
  "img/feelings/feeling_angry.girl.png": "823481e0be",
  "img/feelings/feeling_embarrassed.boy.png": "a2df918f06",
@@ -3728,7 +3728,7 @@ const ARCHIVOS = {
  "audio/nino/you_sometimes_watch_television.ogg": "5de70b87c9",
  "audio/nino/you_wake_up.ogg": "55f643db9b",
  "audio/nino/you_watch_television.ogg": "9e439d9ae8",
- "data.js": "7c63405717"
+ "data.js": "9f04530b15"
 };
 const EN_PARALELO = 8;
 // Sin esto no se puede abrir la versión nueva; los audios se bajan después, en segundo plano
